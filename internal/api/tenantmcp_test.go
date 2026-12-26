@@ -20,9 +20,9 @@ func TestMCPTenantPathSelectsOnlyAGrantedTenant(t *testing.T) {
 	v, err := auth.New(t.Context(),
 		config.Auth{OIDC: config.OIDC{Issuer: iss.URL, Audience: authtest.Audience}, Claims: config.Claims{Groups: "groups"}},
 		config.Tenancy{Tenants: []config.Tenant{
-			{Name: "alpha", Groups: []string{"a"}},
-			{Name: "beta", Groups: []string{"b"}},
-			{Name: "other", Groups: []string{"c"}},
+			{Name: "team-a", Groups: []string{"a"}},
+			{Name: "team-b", Groups: []string{"b"}},
+			{Name: "team-c", Groups: []string{"c"}},
 		}})
 	if err != nil {
 		t.Fatal(err)
@@ -55,20 +55,20 @@ func TestMCPTenantPathSelectsOnlyAGrantedTenant(t *testing.T) {
 	}
 	token := iss.Token(t, map[string]any{"groups": []string{"a", "b"}})
 
-	if code, body, _ := get("/t/beta/mcp", token, ""); code != http.StatusOK || body != "beta" {
+	if code, body, _ := get("/t/team-b/mcp", token, ""); code != http.StatusOK || body != "team-b" {
 		t.Errorf("granted = %d %q", code, body)
 	}
-	if code, _, _ := get("/t/other/mcp", token, ""); code != http.StatusForbidden {
+	if code, _, _ := get("/t/team-c/mcp", token, ""); code != http.StatusForbidden {
 		t.Errorf("not granted = %d, want 403", code)
 	}
-	if code, _, _ := get("/t/beta/mcp", token, "alpha"); code != http.StatusForbidden {
+	if code, _, _ := get("/t/team-b/mcp", token, "team-a"); code != http.StatusForbidden {
 		t.Errorf("header names another tenant = %d, want 403", code)
 	}
-	const metadata = "/.well-known/oauth-protected-resource/t/beta/mcp"
-	if code, _, challenge := get("/t/beta/mcp", "", ""); code != http.StatusUnauthorized || !strings.Contains(challenge, `resource_metadata="https://secrets.example.test`+metadata+`"`) {
+	const metadata = "/.well-known/oauth-protected-resource/t/team-b/mcp"
+	if code, _, challenge := get("/t/team-b/mcp", "", ""); code != http.StatusUnauthorized || !strings.Contains(challenge, `resource_metadata="https://secrets.example.test`+metadata+`"`) {
 		t.Errorf("no token = %d %q", code, challenge)
 	}
-	if code, body, _ := get(metadata, "", ""); code != http.StatusOK || !strings.Contains(body, `"resource":"https://secrets.example.test/t/beta/mcp"`) {
+	if code, body, _ := get(metadata, "", ""); code != http.StatusOK || !strings.Contains(body, `"resource":"https://secrets.example.test/t/team-b/mcp"`) {
 		t.Errorf("metadata = %d %s", code, body)
 	}
 }

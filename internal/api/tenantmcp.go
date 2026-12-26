@@ -33,7 +33,8 @@ func (s *Server) mountTenantMCP() {
 		tenant, res := r.PathValue("tenant"), s.tenantResource(r)
 		for _, h := range r.Header.Values(domain.TenantHeader) {
 			if h != "" && h != tenant {
-				s.fail(w, r, domain.Refuse(domain.CodeForbidden), res)
+				p, _ := s.o.Auth(r) // only to name the caller in the log
+				s.fail(w, r, p, domain.Refuse(domain.CodeForbidden), res)
 				return
 			}
 		}

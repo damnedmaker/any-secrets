@@ -18,7 +18,8 @@ import (
 )
 
 // Authenticator derives the principal of a request: a *domain.Unauthenticated
-// gives 401, a refusal the status of its code.
+// gives 401, a refusal the status of its code. A refusal may come with the
+// principal it refuses, which is then logged.
 type Authenticator func(r *http.Request) (domain.Principal, error)
 
 // grace is how long Serve waits for in-flight requests on shutdown.
@@ -144,7 +145,7 @@ func (s *Server) authenticated(h http.Handler, res *ProtectedResource) http.Hand
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, err := s.o.Auth(r)
 		if err != nil {
-			s.fail(w, r, err, res)
+			s.fail(w, r, p, err, res)
 			return
 		}
 		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, p)))
@@ -155,8 +156,9 @@ type errorBody struct {
 	Error string `json:"error"`
 }
 
-// fail answers a refused request. The client learns a fixed code only.
-func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error, res *ProtectedResource) {
+// fail answers a refused request of p (zero when unknown). The client learns a
+// fixed code only.
+func (s *Server) fail(w http.ResponseWriter, r *http.Request, p domain.Principal, err error, res *ProtectedResource) {
 	var u *domain.Unauthenticated
 	if errors.As(err, &u) {
 		if res != nil {
@@ -169,9 +171,9 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error, res *Pr
 	}
 	code := domain.CodeOf(err)
 	if code == domain.CodeInternal {
-		s.o.Log.Error("request failed", "error", err)
+		s.o.Log.Error("request failed", "by", p.By(), "error", err)
 	} else {
-		s.o.Log.Info("request rejected", "code", code)
+		s.o.Log.Info("request rejected", "by", p.By(), "code", code)
 	}
 	writeJSON(w, code.Status(), errorBody{string(code)})
 }

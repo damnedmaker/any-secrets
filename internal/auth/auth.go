@@ -53,9 +53,9 @@ var joseAlgs = func() []jose.SignatureAlgorithm {
 }()
 
 // plainNameRe is a plain name, the only text of a claim that may name a caller
-// in records: 1 to 64 letters, digits (of any script) and . _ @ + -, so no
-// spaces, brackets or control characters.
-var plainNameRe = regexp.MustCompile(`^[\p{L}\p{N}._@+-]{1,64}$`)
+// in records: 1 to 64 ASCII letters, digits and . _ @ + -, so no spaces, control
+// or invisible characters and no look-alike letters.
+var plainNameRe = regexp.MustCompile(`^[A-Za-z0-9._@+-]{1,64}$`)
 
 // Verifier authenticates requests by their bearer token.
 type Verifier struct {
@@ -83,8 +83,7 @@ func WithTransport(rt http.RoundTripper) Option { return func(o *options) { o.tr
 
 // New discovers the issuer of a (its discovery document must name the same
 // issuer) and builds a verifier that requires a.OIDC.Audience in aud.
-// Every request to the issuer
-// is bounded by HTTPTimeout; ctx bounds discovery.
+// Every request to the issuer is bounded by HTTPTimeout; ctx bounds discovery.
 func New(ctx context.Context, a config.Auth, t config.Tenancy, opts ...Option) (*Verifier, error) {
 	o := options{now: time.Now, transport: http.DefaultTransport}
 	for _, opt := range opts {
@@ -117,7 +116,8 @@ func unauthenticated(reason string) error { return &domain.Unauthenticated{Reaso
 
 // Authenticate is an api.Authenticator: a missing or invalid token is a
 // *domain.Unauthenticated naming the reason category, a tenant that cannot be
-// selected a forbidden refusal. No error carries token or claim values.
+// selected a forbidden refusal, returned with the principal (no TenantID) so it
+// can be logged. No error carries token or claim values.
 func (v *Verifier) Authenticate(r *http.Request) (domain.Principal, error) {
 	scheme, raw, ok := strings.Cut(r.Header.Get("Authorization"), " ")
 	if !ok || !strings.EqualFold(scheme, "Bearer") || raw == "" {
@@ -159,7 +159,7 @@ func (v *Verifier) Authenticate(r *http.Request) (domain.Principal, error) {
 	var err2 error
 	p.TenantID, err2 = v.tenant(p.Groups, r.Header.Get(domain.TenantHeader))
 	if err2 != nil {
-		return domain.Principal{}, err2
+		return p, err2
 	}
 	return p, nil
 }
