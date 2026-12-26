@@ -193,9 +193,7 @@ const (
 	Postgres Driver = "postgres"
 )
 
-// The patterns take the .gitkeep files too, so the package builds before the first SQL file.
-//
-//go:embed sqlite/* postgres/*
+//go:embed sqlite/*.sql postgres/*.sql
 var files embed.FS
 
 // Run applies pending migrations for driver (SQLite or Postgres) and returns

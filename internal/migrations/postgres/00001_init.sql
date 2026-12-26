@@ -1,0 +1,38 @@
+-- +goose Up
+
+CREATE TABLE tenant_keys (
+    tenant_id     TEXT NOT NULL PRIMARY KEY,
+    master_key_id TEXT NOT NULL,
+    wrapped_key   BYTEA NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE secrets (
+    id          TEXT NOT NULL PRIMARY KEY,
+    tenant_id   TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    description TEXT NOT NULL,
+    origin      TEXT NOT NULL CHECK (origin IN ('helm', 'generated')),
+    version     INTEGER NOT NULL,
+    author      TEXT NOT NULL,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (tenant_id, name)
+);
+
+-- charset is empty for a value from helm.
+CREATE TABLE secret_values (
+    secret_id  TEXT NOT NULL REFERENCES secrets (id) ON DELETE CASCADE,
+    key_name   TEXT NOT NULL,
+    version    INTEGER NOT NULL,
+    charset    TEXT NOT NULL,
+    ciphertext BYTEA NOT NULL,
+    PRIMARY KEY (secret_id, key_name)
+);
+
+CREATE TABLE written_files (
+    tenant_id  TEXT NOT NULL,
+    key_hmac   BYTEA NOT NULL,
+    digest     BYTEA NOT NULL,
+    written_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (tenant_id, key_hmac)
+);

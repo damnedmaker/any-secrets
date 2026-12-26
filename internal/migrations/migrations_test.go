@@ -45,21 +45,9 @@ func openPostgres(t *testing.T) *sql.DB {
 	return db
 }
 
-// requireMigrations skips a test of the schema while no migration is embedded;
-// it runs by itself once the first SQL file exists.
-func requireMigrations(t *testing.T) {
-	t.Helper()
-	if v, err := migrations.Latest(migrations.SQLite); err != nil {
-		t.Fatal(err)
-	} else if v == 0 {
-		t.Skip("no migrations embedded yet")
-	}
-}
-
 // eachDriver runs fn as a subtest against a fresh empty database per driver.
 func eachDriver(t *testing.T, fn func(t *testing.T, db *sql.DB, driver migrations.Driver)) {
 	t.Helper()
-	requireMigrations(t)
 	opens := []struct {
 		driver migrations.Driver
 		open   func(*testing.T) *sql.DB
@@ -139,7 +127,6 @@ func TestRunIsIdempotent(t *testing.T) {
 func TestConcurrentSQLiteStartsMigrateOnce(t *testing.T) {
 	// Two handles stand in for two processes; neither DSN sets busy_timeout, so
 	// waiting for the other migrator must come from Run itself.
-	requireMigrations(t)
 	path := filepath.Join(t.TempDir(), "shared.db")
 	const n = 4
 	dbs := make([]*sql.DB, n)
