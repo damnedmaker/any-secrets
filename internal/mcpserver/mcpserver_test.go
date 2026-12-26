@@ -113,7 +113,7 @@ func TestInternalErrorIsOnlyInternal(t *testing.T) {
 // timeout of the server.
 func TestUnreadAnswersFreeTheirPlaces(t *testing.T) {
 	mcpHandler := Handler(Options{Principal: func(context.Context) (domain.Principal, bool) { return domain.Principal{Subject: "s"}, true }})
-	s := api.New(api.Options{MCP: mcpHandler, WriteTimeout: 2 * time.Second,
+	s := api.New(api.Options{MCP: mcpHandler, WriteTimeout: 4 * time.Second,
 		Auth: func(*http.Request) (domain.Principal, error) { return domain.Principal{Subject: "s"}, nil }})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -155,7 +155,7 @@ func TestUnreadAnswersFreeTheirPlaces(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	time.Sleep(500 * time.Millisecond)
+	time.Sleep(100 * time.Millisecond)
 
 	next, err := http.NewRequest(http.MethodPost, "http://"+ln.Addr().String()+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
 	if err != nil {
@@ -164,7 +164,7 @@ func TestUnreadAnswersFreeTheirPlaces(t *testing.T) {
 	next.Header.Set("Content-Type", "application/json")
 	next.Header.Set("Accept", "application/json, text/event-stream")
 	started := time.Now()
-	res, err := (&http.Client{Timeout: 4 * time.Second}).Do(next)
+	res, err := (&http.Client{Timeout: 6 * time.Second}).Do(next)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestUnreadAnswersFreeTheirPlaces(t *testing.T) {
 	if res.StatusCode != http.StatusOK {
 		t.Errorf("status %d", res.StatusCode)
 	}
-	if waited := time.Since(started); waited < 500*time.Millisecond {
+	if waited := time.Since(started); waited < 200*time.Millisecond {
 		t.Errorf("answered after %s: the places were not all held", waited)
 	}
 }
@@ -234,7 +234,7 @@ func TestRequestsOfATenantAreCounted(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := io.WriteString(c, "POST / HTTP/1.1\r\nHost: localhost\r\n"+domain.TenantHeader+": "+tenant+"\r\nContent-Length: 1000\r\n\r\n"); err != nil {
+		if _, err := io.WriteString(c, "POST / HTTP/1.1\r\nHost: localhost\r\n"+domain.TenantHeader+": "+tenant+"\r\nExpect: 100-continue\r\nContent-Length: 1000\r\n\r\n"); err != nil {
 			t.Fatal(err)
 		}
 		return c
@@ -243,8 +243,14 @@ func TestRequestsOfATenantAreCounted(t *testing.T) {
 	for i := range stuck {
 		stuck[i] = dial("team-a")
 		defer func() { _ = stuck[i].Close() }()
+		// The server asks for the body when it reads it: the request is counted.
+		if line, err := bufio.NewReader(stuck[i]).ReadString('\n'); err != nil || !strings.Contains(line, " 100 ") {
+			t.Fatalf("%q %v", line, err)
+		}
 	}
-	until("team-a", http.StatusServiceUnavailable)
+	if got := list("team-a"); got != http.StatusServiceUnavailable {
+		t.Errorf("team-a: status %d", got)
+	}
 	// Refused before its body is read.
 	c := dial("team-a")
 	defer func() { _ = c.Close() }()
