@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -111,7 +112,8 @@ func TestInternalErrorIsOnlyInternal(t *testing.T) {
 // Clients that do not read their answers hold every place only until the write
 // timeout of the server.
 func TestUnreadAnswersFreeTheirPlaces(t *testing.T) {
-	s := api.New(api.Options{MCP: Handler(Options{}), WriteTimeout: 2 * time.Second,
+	mcpHandler := Handler(Options{Principal: func(context.Context) (domain.Principal, bool) { return domain.Principal{Subject: "s"}, true }})
+	s := api.New(api.Options{MCP: mcpHandler, WriteTimeout: 2 * time.Second,
 		Auth: func(*http.Request) (domain.Principal, error) { return domain.Principal{Subject: "s"}, nil }})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -174,3 +176,96 @@ func TestUnreadAnswersFreeTheirPlaces(t *testing.T) {
 		t.Errorf("answered after %s: the places were not all held", waited)
 	}
 }
+
+// A batch would run all its calls in one place, so it is refused.
+func TestBatchIsRefused(t *testing.T) {
+	s := httptest.NewServer(Handler(Options{Principal: func(context.Context) (domain.Principal, bool) {
+		return domain.Principal{Subject: "s", TenantID: "team-a"}, true
+	}}))
+	defer s.Close()
+	res, err := http.Post(s.URL, "application/json", strings.NewReader(" \r\n\t[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}]"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusBadRequest {
+		t.Errorf("status %d", res.StatusCode)
+	}
+}
+
+// One tenant that holds all it may does not take the places of another.
+func TestRequestsOfATenantAreCounted(t *testing.T) {
+	tenant := func(ctx context.Context) domain.TenantID { return ctx.Value(tenantKey{}).(domain.TenantID) }
+	h := Handler(Options{Principal: func(ctx context.Context) (domain.Principal, bool) {
+		return domain.Principal{Subject: "s", TenantID: tenant(ctx)}, true
+	}})
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), tenantKey{}, domain.TenantID(r.Header.Get(domain.TenantHeader)))))
+	}))
+	defer s.Close()
+	list := func(tenant string) int {
+		t.Helper()
+		r, err := http.NewRequest(http.MethodPost, s.URL, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Header.Set(domain.TenantHeader, tenant)
+		r.Header.Set("Content-Type", "application/json")
+		r.Header.Set("Accept", "application/json, text/event-stream")
+		res, err := (&http.Client{Timeout: 2 * time.Second}).Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		return res.StatusCode
+	}
+	until := func(tenant string, want int) {
+		t.Helper()
+		for end := time.Now().Add(2 * time.Second); list(tenant) != want; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("%s: no status %d", tenant, want)
+			}
+		}
+	}
+	// dial starts a request whose body never comes.
+	dial := func(tenant string) net.Conn {
+		t.Helper()
+		c, err := net.Dial("tcp", s.Listener.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(c, "POST / HTTP/1.1\r\nHost: localhost\r\n"+domain.TenantHeader+": "+tenant+"\r\nContent-Length: 1000\r\n\r\n"); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	stuck := make([]net.Conn, maxPerTenant)
+	for i := range stuck {
+		stuck[i] = dial("team-a")
+		defer func() { _ = stuck[i].Close() }()
+	}
+	until("team-a", http.StatusServiceUnavailable)
+	// Refused before its body is read.
+	c := dial("team-a")
+	defer func() { _ = c.Close() }()
+	if err := c.SetReadDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("status %d without a body", res.StatusCode)
+	}
+	if got := list("team-b"); got != http.StatusOK {
+		t.Errorf("team-b: status %d", got)
+	}
+	for _, c := range stuck {
+		_ = c.Close()
+	}
+	until("team-a", http.StatusOK)
+}
+
+type tenantKey struct{}

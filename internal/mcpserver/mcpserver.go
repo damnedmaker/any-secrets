@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"reflect"
+	"sync"
 
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,6 +30,9 @@ const (
 	// maxAtOnce is how many requests are worked on at once: each takes many
 	// times its size in memory.
 	maxAtOnce = 8
+	// maxPerTenant is how many requests of one tenant may be read, wait or be
+	// worked on: each holds its body in memory.
+	maxPerTenant = 16
 )
 
 // PrincipalFunc returns the authenticated caller of a request.
@@ -51,14 +55,48 @@ func Handler(o Options) http.Handler {
 	s := mcp.NewServer(&mcp.Implementation{Name: "any-secrets", Version: version.Version}, &mcp.ServerOptions{Logger: quiet})
 	register(s, o)
 	return limited(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
-		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: quiet}))
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: quiet}), o.Principal)
 }
 
-// limited reads the body, at most maxBody, and then lets at most maxAtOnce
-// requests be worked on. A slow body holds no place.
-func limited(h http.Handler) http.Handler {
+// counts are the requests of each tenant that are in the handler.
+type counts struct {
+	mu sync.Mutex
+	n  map[domain.TenantID]int
+}
+
+// take counts one more request of t, unless it has maxPerTenant.
+func (c *counts) take(t domain.TenantID) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.n[t] >= maxPerTenant {
+		return false
+	}
+	c.n[t]++
+	return true
+}
+
+func (c *counts) give(t domain.TenantID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.n[t]--
+}
+
+// limited refuses the next request of a tenant that has maxPerTenant in the
+// handler, reads the body, at most maxBody, refuses a batch, which would run all
+// its calls in one place, and then lets at most maxAtOnce requests be worked on.
+// A slow body holds no such place.
+func limited(h http.Handler, principal PrincipalFunc) http.Handler {
 	slots := make(chan struct{}, maxAtOnce)
+	held := &counts{n: map[domain.TenantID]int{}}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, _ := principal(r.Context())
+		if !held.take(p.TenantID) {
+			// Else the server reads the body before it sends the answer.
+			w.Header().Set("Connection", "close")
+			http.Error(w, http.StatusText(http.StatusServiceUnavailable), http.StatusServiceUnavailable)
+			return
+		}
+		defer held.give(p.TenantID)
 		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
 		if err != nil {
 			status := http.StatusBadRequest
@@ -67,6 +105,10 @@ func limited(h http.Handler) http.Handler {
 				status = http.StatusRequestEntityTooLarge
 			}
 			http.Error(w, http.StatusText(status), status)
+			return
+		}
+		if start := bytes.TrimLeft(body, " \t\r\n"); len(start) > 0 && start[0] == '[' {
+			http.Error(w, "batches are not supported", http.StatusBadRequest)
 			return
 		}
 		select {

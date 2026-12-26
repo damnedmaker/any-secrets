@@ -97,7 +97,10 @@ A tool error is a fixed code, at times with a place such as `edits[1]`; an uploa
 - One request to `/mcp` is at most 1 MiB, one file at most 256 KiB.
 - A call holds at most 64 edits, a path 32 parts, a `keys` argument 32 keys.
 - 8 MCP requests are worked on at once; the others wait.
-- A request must arrive within 30 s, and a call that takes longer is given up. Request and answer together end after 60 s, so a client that does not read its answer is cut off.
+- A tenant has at most 16 MCP requests being read, waiting or worked on; the next one gets 503 at once.
+- A JSON-RPC batch is refused with 400.
+- A tenant generates at most 500 secrets, else `too_large` at `name`; the dict is not limited by this.
+- A request must arrive within 30 s; this does not end a call that runs. Request and answer together end after 60 s, so a client that does not read its answer is cut off.
 - A file holds at most 5,000 YAML nodes and comment lines together.
 - 4 files are worked on at once; the others wait.
 - 100 open links per tenant, the oldest is dropped; the request a link keeps is at most 64 KiB.
@@ -105,7 +108,7 @@ A tool error is a fixed code, at times with a place such as `edits[1]`; an uploa
 
 ## Audit
 
-Every tool call and upload writes one `audit` log line with `tool`, `by`, `sub`, `tenant`, `secrets` (with version), `paths`, `link`, `result`, and `lost_comments` when there are any. An upload with an unknown link has no caller. A valid login refused for its tenant has a line too, with `by`, `sub`, the refused tenant and `forbidden`. Requests refused before a tool is reached (no login, unknown tool, broken JSON) have none. These lines are written whatever `log.level` says. They never hold a value, file content or a link token.
+Every tool call and upload writes one `audit` log line with `tool`, `by`, `sub`, `tenant`, `secrets` (with version), `paths`, `link`, `result`, and `lost_comments` when there are any. An upload with an unknown link has no caller. A valid login refused for its tenant has a line too, with `by`, `sub`, the refused tenant and `forbidden`. Requests refused before a tool is reached (no login, unknown tool, broken JSON, a batch, the 503) have none. These lines are written whatever `log.level` says. They never hold a value, file content or a link token.
 
 ## What it does not protect against
 

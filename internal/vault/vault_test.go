@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/base64"
+	"fmt"
 	"maps"
 	"path/filepath"
 	"regexp"
@@ -314,4 +315,29 @@ func TestMovedRowIsRefused(t *testing.T) {
 	move(teamA, "demo-database", "username")
 	move(teamA, "another", "password")
 	move(teamB, "demo-database", "password")
+}
+
+// The generated secrets of a tenant are bounded; those of the dict do not count.
+func TestGeneratedSecretsAreBounded(t *testing.T) {
+	e := setup(t)
+	err := e.store.Tx(ctx, func(tx *store.Tx) error {
+		for i := range 499 {
+			for _, origin := range []store.Origin{store.OriginGenerated, store.OriginHelm} {
+				name := fmt.Sprintf("%s-%d", origin, i)
+				if err := tx.InsertSecret(ctx, teamA, store.Secret{ID: name, Name: name, Origin: origin, Version: 1, Author: "test"}); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]vault.KeySpec{"code": {}}
+	generate(t, e.vault, alice, "the-500th", "", keys)
+	if _, err := e.vault.Generate(ctx, alice, "one-more", "", keys); err == nil || err.Error() != "too_large: name" {
+		t.Errorf("err = %v, want too_large: name", err)
+	}
+	generate(t, e.vault, bob, "one-more", "", keys)
 }
