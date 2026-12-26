@@ -15,7 +15,10 @@ import (
 )
 
 const (
-	maxKeys       = 32
+	maxKeys = 32
+	// maxGenerated bounds the secrets a tenant may generate: a search reads and
+	// answers with all of them.
+	maxGenerated  = 500
 	minLength     = 16
 	maxLength     = 128
 	defaultLength = 32
@@ -62,6 +65,9 @@ func (v *Vault) Generate(ctx context.Context, p domain.Principal, name, descript
 	s := store.Secret{ID: newID(), Name: name, Description: description, Origin: store.OriginGenerated, Version: 1, Author: p.By()}
 	var out Info
 	err = v.store.Tx(ctx, func(tx *store.Tx) error {
+		if err := roomForGenerated(ctx, tx, p.TenantID); err != nil {
+			return err
+		}
 		if err := tx.InsertSecret(ctx, p.TenantID, s); err != nil {
 			return err
 		}
@@ -78,6 +84,24 @@ func (v *Vault) Generate(ctx context.Context, p domain.Principal, name, descript
 		return Info{}, err
 	}
 	return out, nil
+}
+
+// roomForGenerated refuses a tenant that has maxGenerated generated secrets.
+func roomForGenerated(ctx context.Context, tx *store.Tx, t domain.TenantID) error {
+	all, err := tx.Secrets(ctx, t)
+	if err != nil {
+		return err
+	}
+	n := 0
+	for _, s := range all {
+		if s.Origin == store.OriginGenerated {
+			n++
+		}
+	}
+	if n >= maxGenerated {
+		return domain.RefuseAt(domain.CodeTooLarge, "name")
+	}
+	return nil
 }
 
 // Regenerate gives the named keys of a generated secret new values of the same

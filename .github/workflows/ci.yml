@@ -100,9 +100,6 @@ jobs:
           TAG_LATEST: "true"
           TAG_MINOR: "true"
       - name: Container smoke test
-        env:
-          # serve does not exist yet; remove this line when it does.
-          SMOKE_SERVE: "false"
         run: |
           version=$(jq -r .version dist/metadata.json)
           mise run smoke:image "ghcr.io/szymonrychu/any-secrets:${version}-amd64"

@@ -47,6 +47,7 @@ func TestBadPaths(t *testing.T) {
 		"set on a map":              {Path: []any{"m"}},
 		"sops first":                {Path: []any{"sops", "mac"}},
 		"remove what is not there":  {Remove: true, Path: []any{"absent"}},
+		"a key left unencrypted":    {Path: []any{"note_unencrypted"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			err := k.open(t, base).Apply([]Edit{{Path: []any{"text"}, Value: "ok"}, edit})

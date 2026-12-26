@@ -17,8 +17,9 @@ var errWrongMaster = errors.New("the master key does not fit this database")
 
 // Vault reads and changes the stored secrets.
 type Vault struct {
-	store *store.Store
-	keys  map[domain.TenantID]*crypt.TenantKey // fixed by Open
+	store   *store.Store
+	keys    map[domain.TenantID]*crypt.TenantKey // fixed by Open
+	tenants []domain.TenantID                    // the configured ones
 }
 
 // Open unwraps every stored tenant key with m and makes a key for each tenant
@@ -56,7 +57,7 @@ func Open(ctx context.Context, st *store.Store, m *crypt.Master, tenants []domai
 	if err != nil {
 		return nil, err
 	}
-	return &Vault{store: st, keys: keys}, nil
+	return &Vault{store: st, keys: keys, tenants: slices.Clone(tenants)}, nil
 }
 
 // TenantKey is the key of tenant t, nil for a tenant that has none.

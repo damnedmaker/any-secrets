@@ -8,11 +8,18 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
 ## Layout
 
 - `cmd/any-secrets`: main; maps errors to exit codes (78 config, 1 runtime, 2 usage)
-- `internal/cli`: cobra commands (version, config)
+- `internal/cli`: cobra commands (version, config, migrate, serve); `serve` wires the packages
 - `internal/config`: typed config, loader, validation
 - `internal/domain`: principal, refusal codes, name rules
+- `internal/auth`: OIDC bearer verifier, tenant choice (`authtest`: in-test issuer)
+- `internal/api`: HTTP front, mounts `/mcp` and `POST /files/{token}`
+- `internal/mcpserver`: the MCP tools
+- `internal/fileedit`: joins secrets, the register of returned files and `sopsfile`; upload links
+- `internal/sopsfile`: edits one SOPS YAML file from an untrusted caller
+- `internal/vault`: stored secrets and the helm dict
+- `internal/store`, `internal/crypt`: tables and sealing
+- `internal/audit`: the audit line
 - `internal/migrations`: goose migrations for SQLite and Postgres
-- `internal/pins`: keeps the modules of later packages in `go.mod`
 - `internal/version`: build info injected via ldflags
 
 ## Rules

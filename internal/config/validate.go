@@ -5,14 +5,13 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"regexp"
 	"slices"
 	"time"
 
 	"filippo.io/age"
-)
 
-var tenantRe = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
+	"github.com/szymonrychu/any-secrets/internal/domain"
+)
 
 // problems collects validation messages.
 type problems []error
@@ -55,8 +54,8 @@ func (c Config) Validate() error {
 	for i, t := range c.Tenancy.Tenants {
 		path := fmt.Sprintf("tenancy.tenants[%d]", i)
 		switch {
-		case !tenantRe.MatchString(t.Name):
-			p.add("%s.name: %q must match %s", path, t.Name, tenantRe)
+		case !domain.ValidTenant(t.Name):
+			p.add("%s.name: %q must match %s", path, t.Name, domain.TenantName)
 		case seen[t.Name]:
 			p.add("%s.name: %q is duplicated", path, t.Name)
 		}

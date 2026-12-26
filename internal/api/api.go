@@ -22,6 +22,16 @@ import (
 // principal it refuses, which is then logged.
 type Authenticator func(r *http.Request) (domain.Principal, error)
 
+// readTimeout bounds the reading of one request, also of one without a login,
+// whose body is read before it is refused. It is also the idle limit. The
+// upload handler sets its own deadline.
+const readTimeout = 30 * time.Second
+
+// writeTimeout bounds one request from its headers to the end of its answer: a
+// slow body and then the work. A client that does not read its answer would
+// otherwise hold its place among the requests worked on for ever.
+const writeTimeout = 60 * time.Second
+
 // grace is how long Serve waits for in-flight requests on shutdown.
 const grace = 10 * time.Second
 
@@ -47,6 +57,13 @@ type Options struct {
 	// Ready, when set, is the readiness probe of the store.
 	Ready func(ctx context.Context) error
 	Log   *slog.Logger
+	// ReadTimeout replaces readTimeout.
+	ReadTimeout time.Duration
+	// WriteTimeout replaces writeTimeout.
+	WriteTimeout time.Duration
+	// Forbidden, when set, is told of a valid login refused for its tenant:
+	// TenantID is the refused one if it can be a tenant's name, else empty.
+	Forbidden func(p domain.Principal)
 }
 
 // ProtectedResource is the RFC 9728 metadata of this resource server.
@@ -104,6 +121,12 @@ type Server struct {
 
 // New builds the server and registers its routes.
 func New(o Options) *Server {
+	if o.ReadTimeout == 0 {
+		o.ReadTimeout = readTimeout
+	}
+	if o.WriteTimeout == 0 {
+		o.WriteTimeout = writeTimeout
+	}
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
@@ -170,6 +193,13 @@ func (s *Server) fail(w http.ResponseWriter, r *http.Request, p domain.Principal
 		return
 	}
 	code := domain.CodeOf(err)
+	if code == domain.CodeForbidden && p.Subject != "" && s.o.Forbidden != nil {
+		p.TenantID = ""
+		if t := r.Header.Get(domain.TenantHeader); domain.ValidTenant(t) {
+			p.TenantID = domain.TenantID(t)
+		}
+		s.o.Forbidden(p)
+	}
 	if code == domain.CodeInternal {
 		s.o.Log.Error("request failed", "by", p.By(), "error", err)
 	} else {
@@ -214,7 +244,7 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 // gracefully: in-flight requests get grace to finish. It returns nil after a
 // clean shutdown.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
-	srv := &http.Server{Handler: s.mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: s.mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: s.o.ReadTimeout, WriteTimeout: s.o.WriteTimeout}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ln) }()
 	select {

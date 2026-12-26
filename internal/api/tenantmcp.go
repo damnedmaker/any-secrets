@@ -34,6 +34,8 @@ func (s *Server) mountTenantMCP() {
 		for _, h := range r.Header.Values(domain.TenantHeader) {
 			if h != "" && h != tenant {
 				p, _ := s.o.Auth(r) // only to name the caller in the log
+				r = r.Clone(r.Context())
+				r.Header.Set(domain.TenantHeader, h)
 				s.fail(w, r, p, domain.Refuse(domain.CodeForbidden), res)
 				return
 			}

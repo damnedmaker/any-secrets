@@ -37,7 +37,7 @@ func TestValidNameAndDescription(t *testing.T) {
 			t.Errorf("ValidName(%q) = %v", name, got)
 		}
 	}
-	for text, want := range map[string]bool{"": true, strings.Repeat("é", 300): true, strings.Repeat("é", 301): false, "two\nlines": false, "tab\there": false} {
+	for text, want := range map[string]bool{"": true, strings.Repeat("é", 300): true, strings.Repeat("é", 301): false, "two\nlines": false, "tab\there": false, "a\u2028b": false, "a\u2029b": false, "a\u202eb": false, "a\U000e0041": false} {
 		if got := domain.ValidDescription(text); got != want {
 			t.Errorf("ValidDescription(%q) = %v", text, got)
 		}
