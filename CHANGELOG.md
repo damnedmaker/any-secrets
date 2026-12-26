@@ -2,12 +2,15 @@
 
 ## Unreleased
 
-- Repository frame: configuration, shared types, migrations runner, CI.
-- Sealed secret store on SQLite or Postgres, and the `migrate` command.
-- OIDC login, tenant choice by header or path, and the HTTP front.
-- Helm chart, container image and tag-driven release.
-- Stored secrets can be searched, generated (`alnum`, `hex`, `base64`, 16 to 128 characters), regenerated per key and deleted; a wrong master key stops the start.
-- Secrets from helm are synced into the store at start and when the mounted file changes.
-- Added: editing of one SOPS YAML file (`internal/sopsfile`).
-- File edit service with upload links.
-- The `serve` command with the MCP tools and one audit line per call and upload.
+## v0.1.0 - 2026-12-26
+
+First release: an MCP server that puts stored secrets into SOPS files without showing them.
+
+- Five MCP tools: `secret_search`, `secret_generate`, `secret_regenerate`, `secret_delete` and `file_edit`. No tool returns a value or takes one.
+- `file_edit` changes one SOPS YAML file and gives it back encrypted. Without the file content it answers with an upload link that works once, for 10 minutes.
+- Secrets declared by the deployment (the helm dict) are synced at start and on change; tools cannot change them.
+- OIDC login, one group per tenant.
+- Values are sealed in the store, on SQLite or an external Postgres.
+- One audit log line per tool call and upload, without values.
+- Helm chart `oci://ghcr.io/szymonrychu/charts/any-secrets` and image `ghcr.io/szymonrychu/any-secrets` (linux amd64 and arm64).
+- Read "Limits" and "What it does not protect against" in README.md before use.
