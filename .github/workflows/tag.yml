@@ -43,8 +43,6 @@ jobs:
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "$tag already exists and is released, nothing to do"; exit 0
             fi
-            git show "$tag:.github/workflows/release.yml" | grep -q workflow_dispatch \
-              || { echo "notice: $tag predates dispatchable release.yml; re-push the tag or release manually"; exit 0; }
             echo "$tag exists without a release, dispatching release"
             gh workflow run release.yml --ref "$tag"; exit 0
           fi

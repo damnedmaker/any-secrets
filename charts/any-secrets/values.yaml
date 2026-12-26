@@ -73,7 +73,6 @@ persistence:
   accessModes: [ReadWriteOnce]
 
 service:
-  type: ClusterIP
   port: 8080
 
 resources: {}
