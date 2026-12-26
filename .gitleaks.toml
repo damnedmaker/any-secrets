@@ -1,0 +1,4 @@
+title = "any-secrets gitleaks config"
+
+[extend]
+useDefault = true
