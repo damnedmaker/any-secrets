@@ -1,0 +1,49 @@
+// Package audit writes the one log line of every call and upload.
+package audit
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/szymonrychu/any-secrets/internal/fileedit"
+)
+
+// Log writes the line of e, and beside it an internal error. Neither holds a
+// value, file content or a link token.
+func Log(log *slog.Logger, e fileedit.Entry) {
+	code := domain.CodeOf(e.Err)
+	result := string(code)
+	if code == "" {
+		result = "ok"
+	}
+	attrs := []any{"tool", e.Tool}
+	// Nobody is known for an upload with an unknown link.
+	if e.Tenant != "" {
+		attrs = append(attrs, "by", e.By, "sub", e.Sub, "tenant", string(e.Tenant),
+			"secrets", e.Used.Secrets, "paths", e.Used.Paths)
+	}
+	attrs = append(attrs, "link", e.Link, "result", result)
+	if e.Used.LostComments > 0 {
+		attrs = append(attrs, "lost_comments", e.Used.LostComments)
+	}
+	log.Info("audit", attrs...)
+	if code == domain.CodeInternal {
+		log.Error("internal error", "tool", e.Tool, "type", errorType(e.Err))
+	}
+}
+
+// errorType is all that is said about an internal error: the text of a library
+// error can quote what it worked on. fileedit has already reduced its errors to
+// a refusal and the type.
+func errorType(err error) string {
+	var refusal *domain.Error
+	if errors.As(err, &refusal) {
+		return err.Error()
+	}
+	for next := errors.Unwrap(err); next != nil; next = errors.Unwrap(err) {
+		err = next
+	}
+	return fmt.Sprintf("%T", err)
+}

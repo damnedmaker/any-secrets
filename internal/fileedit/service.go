@@ -67,10 +67,12 @@ type Used struct {
 // the call made a link or came through one.
 type Entry struct {
 	Tool, By string
-	Tenant   domain.TenantID
-	Used     Used
-	Link     bool
-	Err      error
+	// Sub is the subject of the caller.
+	Sub    string
+	Tenant domain.TenantID
+	Used   Used
+	Link   bool
+	Err    error
 }
 
 // Service edits files.
@@ -105,7 +107,7 @@ func (s *Service) Edit(ctx context.Context, p domain.Principal, r Request, conte
 }
 
 func (s *Service) record(tool string, p domain.Principal, used Used, link bool, err error) {
-	s.audit(Entry{Tool: tool, By: p.By(), Tenant: p.TenantID, Used: used, Link: link, Err: err})
+	s.audit(Entry{Tool: tool, By: p.By(), Sub: p.Subject, Tenant: p.TenantID, Used: used, Link: link, Err: err})
 }
 
 // run is one edit of one file. The order of its steps is the protection: the
