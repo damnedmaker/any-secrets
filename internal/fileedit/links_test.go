@@ -27,7 +27,12 @@ func serve(t *testing.T, e *env) *httptest.Server {
 // link makes a link and returns its path on the server.
 func (e *env) link(t *testing.T, p domain.Principal, edits ...Spec) string {
 	t.Helper()
-	command, _, _, err := e.svc.Link(ctx, p, Request{Edits: edits})
+	return e.linkFor(t, p, Request{Edits: edits})
+}
+
+func (e *env) linkFor(t *testing.T, p domain.Principal, r Request) string {
+	t.Helper()
+	command, _, _, err := e.svc.Link(ctx, p, r)
 	must(t, err)
 	_, rest, ok := strings.Cut(command, " "+publicURL)
 	token, _, ok2 := strings.Cut(rest, " ")
@@ -119,6 +124,26 @@ func TestLinksOfOneTenantKeepThoseOfAnother(t *testing.T) {
 	}
 	if status, body := upload(t, s, ofA[1], file); status != http.StatusOK {
 		t.Errorf("second link of team-a: %d %s", status, body)
+	}
+}
+
+// The caller learns how many of its comments the returned file does not hold.
+func TestLostCommentsAreCounted(t *testing.T) {
+	e := setup(t)
+	s := serve(t, e)
+	r := Request{Create: true, Edits: []Spec{remove("b")}}
+	skeleton := []byte("a: {} # gone\nb: text\n")
+
+	_, used, err := e.svc.Edit(ctx, alice, r, skeleton)
+	must(t, err)
+	if used.LostComments != 1 {
+		t.Errorf("returned: %d comments lost, want 1", used.LostComments)
+	}
+	if status, body := upload(t, s, e.linkFor(t, alice, r), skeleton); status != http.StatusOK {
+		t.Fatalf("%d %s", status, body)
+	}
+	if got := e.last(t).Used.LostComments; got != 1 {
+		t.Errorf("audit of the upload: %d comments lost, want 1", got)
 	}
 }
 

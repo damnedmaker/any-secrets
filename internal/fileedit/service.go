@@ -55,9 +55,12 @@ type Request struct {
 
 // Used is what a call touched, for the audit line: secrets as "name@version",
 // without the version when no value was opened, and paths as JSON lists.
+// LostComments counts the comment lines of the caller's file that the returned
+// one does not hold.
 type Used struct {
-	Secrets []string
-	Paths   []string
+	Secrets      []string
+	Paths        []string
+	LostComments int
 }
 
 // Entry is what the audit callback gets for one call or upload. Link says that
@@ -155,6 +158,7 @@ func (s *Service) run(ctx context.Context, p domain.Principal, r Request, conten
 	if err != nil {
 		return nil, err
 	}
+	used.LostComments = sealed.LostComments
 	err = s.store.Tx(ctx, func(tx *store.Tx) error {
 		return tx.PutFile(ctx, p.TenantID, tenantKey.FileMAC(sealed.DataKey), sealed.Digest)
 	})
