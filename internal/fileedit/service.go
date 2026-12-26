@@ -26,6 +26,9 @@ const (
 	maxPattern = 4096
 	// maxPathText is the most bytes of one path in an audit entry.
 	maxPathText = 512
+	// maxAtOnce is how many files are worked on at once. One takes a multiple
+	// of its size in memory, and the pod has little.
+	maxAtOnce = 4
 
 	opSet    = "set"
 	opRemove = "remove"
@@ -76,11 +79,17 @@ type Service struct {
 	audit     func(Entry)
 	now       func() time.Time
 	links     links
+	// slots holds one entry for every file that is being worked on.
+	slots        chan struct{}
+	bodyDeadline time.Duration
 }
 
 // New makes the service; audit is called once for every call and upload.
 func New(st *store.Store, v *vault.Vault, keys map[domain.TenantID]sopsfile.Keys, publicURL string, audit func(Entry)) *Service {
-	return &Service{store: st, vault: v, keys: keys, publicURL: strings.TrimRight(publicURL, "/"), audit: audit, now: time.Now}
+	return &Service{
+		store: st, vault: v, keys: keys, publicURL: strings.TrimRight(publicURL, "/"), audit: audit, now: time.Now,
+		slots: make(chan struct{}, maxAtOnce), bodyDeadline: bodyDeadline,
+	}
 }
 
 // Edit applies the request to content and returns the file, encrypted under a
@@ -110,6 +119,13 @@ func (s *Service) run(ctx context.Context, p domain.Principal, r Request, conten
 	keys, err := s.check(ctx, p, r)
 	if err != nil {
 		return nil, err
+	}
+	// Taken only now: the request is checked and the body, if any, is read.
+	select {
+	case s.slots <- struct{}{}:
+		defer func() { <-s.slots }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
 	}
 	load := func() (*sopsfile.File, error) { return sopsfile.Load(content, keys) }
 	if r.Create {

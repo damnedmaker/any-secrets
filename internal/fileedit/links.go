@@ -20,9 +20,14 @@ import (
 
 const (
 	linkTTL      = 10 * time.Minute
-	maxLinks     = 1000
 	tokenSize    = 32
 	bodyDeadline = 30 * time.Second
+	// Links are kept in memory: their number per tenant and the size of the
+	// request each one holds are bounded.
+	maxTenantLinks = 100
+	maxLinkSize    = 64 << 10
+	editSize       = 128
+	partSize       = 64
 )
 
 // link is one upload that was asked for. It is the login of that upload.
@@ -40,16 +45,50 @@ type links struct {
 	order list.List // of *link
 }
 
-func (l *links) add(n *link) {
+// add keeps a new link. Ended links are dropped, and the oldest of its tenant
+// when that one has its full number: no tenant pushes out the links of another.
+func (l *links) add(n *link, now time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.byID == nil {
 		l.byID = map[[sha256.Size]byte]*list.Element{}
 	}
-	if l.order.Len() >= maxLinks {
-		delete(l.byID, l.order.Remove(l.order.Front()).(*link).id)
+	var oldest *list.Element
+	count := 0
+	for e, next := l.order.Front(), (*list.Element)(nil); e != nil; e = next {
+		next = e.Next()
+		switch old := e.Value.(*link); {
+		case !now.Before(old.expires):
+			l.drop(e)
+		case old.p.TenantID == n.p.TenantID:
+			if count++; oldest == nil {
+				oldest = e
+			}
+		}
+	}
+	if count >= maxTenantLinks {
+		l.drop(oldest)
 	}
 	l.byID[n.id] = l.order.PushBack(n)
+}
+
+func (l *links) drop(e *list.Element) *link {
+	n := l.order.Remove(e).(*link)
+	delete(l.byID, n.id)
+	return n
+}
+
+// requestSize is what a kept request counts as.
+func requestSize(r Request) int {
+	size := 0
+	for _, e := range r.Edits {
+		size += editSize + len(e.Secret) + len(e.Key) + len(e.Pattern)
+		for _, part := range e.Path {
+			name, _ := part.(string)
+			size += partSize + len(name)
+		}
+	}
+	return size
 }
 
 // take removes the link of the token and returns it unless it has ended.
@@ -61,8 +100,7 @@ func (l *links) take(token string, now time.Time) (*link, bool) {
 	if !ok {
 		return nil, false
 	}
-	delete(l.byID, id)
-	n := l.order.Remove(e).(*link)
+	n := l.drop(e)
 	return n, now.Before(n.expires)
 }
 
@@ -84,11 +122,15 @@ func (s *Service) Link(ctx context.Context, p domain.Principal, r Request) (comm
 	if _, err := s.check(ctx, p, r); err != nil {
 		return "", time.Time{}, used, err
 	}
+	if requestSize(r) > maxLinkSize {
+		return "", time.Time{}, used, domain.RefuseAt(domain.CodeTooLarge, "edits")
+	}
 	raw := make([]byte, tokenSize)
 	_, _ = rand.Read(raw) // never fails: it ends the process instead
 	token := base64.RawURLEncoding.EncodeToString(raw)
-	expires = s.now().Add(linkTTL)
-	s.links.add(&link{id: sha256.Sum256([]byte(token)), p: p, r: r, expires: expires})
+	now := s.now()
+	expires = now.Add(linkTTL)
+	s.links.add(&link{id: sha256.Sum256([]byte(token)), p: p, r: r, expires: expires}, now)
 	command = "curl -sS --fail-with-body --data-binary @FILE " + s.publicURL + "/files/" + token + " -o FILE.new && mv FILE.new FILE"
 	return command, expires, used, nil
 }
@@ -96,16 +138,24 @@ func (s *Service) Link(ctx context.Context, p domain.Principal, r Request) (comm
 // ServeHTTP takes one upload at POST /files/{token} and answers with the edited
 // file.
 func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// For every caller, with a link or not: the server reads what is left of a
+	// body before it sends an answer.
+	conn := http.NewResponseController(w)
+	deadline := conn.SetReadDeadline(time.Now().Add(s.bodyDeadline))
 	w.Header().Set("Cache-Control", "no-store")
+	if deadline != nil {
+		s.refuseUnknown(w, safe(deadline))
+		return
+	}
 	// The link is gone before the body is read, so no second upload can use it.
 	l, ok := s.links.take(r.PathValue("token"), s.now())
 	if !ok {
-		refuse(w, domain.Refuse(domain.CodeLinkGone))
+		s.refuseUnknown(w, domain.Refuse(domain.CodeLinkGone))
 		return
 	}
 	used := usedBy(l.r)
 	var out []byte
-	content, err := readBody(w, r)
+	content, err := readBody(w, r, conn)
 	if err == nil {
 		out, err = s.run(r.Context(), l.p, l.r, content, &used)
 	}
@@ -118,10 +168,14 @@ func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(out)
 }
 
-func readBody(w http.ResponseWriter, r *http.Request) ([]byte, error) {
-	// A writer without deadlines, as in a test recorder, has no slow caller.
-	conn := http.NewResponseController(w)
-	_ = conn.SetReadDeadline(time.Now().Add(bodyDeadline))
+// refuseUnknown answers an upload that no caller is known for; the audit entry
+// holds the code alone.
+func (s *Service) refuseUnknown(w http.ResponseWriter, err error) {
+	s.audit(Entry{Tool: toolUpload, Link: true, Err: err})
+	refuse(w, err)
+}
+
+func readBody(w http.ResponseWriter, r *http.Request, conn *http.ResponseController) ([]byte, error) {
 	content, err := io.ReadAll(http.MaxBytesReader(w, r.Body, sopsfile.MaxFile))
 	var tooLarge *http.MaxBytesError
 	switch {

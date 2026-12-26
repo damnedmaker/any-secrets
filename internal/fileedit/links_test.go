@@ -1,8 +1,10 @@
 package fileedit
 
 import (
+	"bufio"
 	"bytes"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -63,13 +65,66 @@ const gone = `{"error":"link_gone"}` + "\n"
 func linked(t *testing.T) (*env, []byte, *httptest.Server) {
 	t.Helper()
 	e := setup(t)
-	e.put(t, teamA, "demo", map[string]string{"password": "of-a"})
+	e.put(t, teamA, "demo", map[string]string{"color": "of-a"})
 	return e, e.create(t, alice, "a: text\n", remove("a")), serve(t, e)
+}
+
+func TestUnknownLink(t *testing.T) {
+	e := setup(t)
+	s := serve(t, e)
+	if status, body := upload(t, s, "/files/not-a-token", []byte("a: b\n")); status != http.StatusGone || body != gone {
+		t.Errorf("%d %s", status, body)
+	}
+	entry := e.last(t)
+	if entry.Tool != "file_upload" || entry.By != "" || entry.Err == nil || entry.Err.Error() != "link_gone" || len(entry.Used.Paths) != 0 {
+		t.Errorf("audit = %+v", entry)
+	}
+}
+
+// A caller without a link must not hold the connection by sending no body.
+func TestSlowBodyWithoutALink(t *testing.T) {
+	e := setup(t)
+	e.svc.bodyDeadline = 200 * time.Millisecond
+	s := serve(t, e)
+	conn, err := net.Dial("tcp", s.Listener.Addr().String())
+	must(t, err)
+	defer func() { _ = conn.Close() }()
+	_, err = io.WriteString(conn, "POST /files/unknown HTTP/1.1\r\nHost: example.test\r\nContent-Length: 200000\r\n\r\nx")
+	must(t, err)
+	must(t, conn.SetReadDeadline(time.Now().Add(5*time.Second)))
+	res, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("no answer: %v", err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if res.StatusCode != http.StatusGone {
+		t.Errorf("status = %d", res.StatusCode)
+	}
+}
+
+func TestLinksOfOneTenantKeepThoseOfAnother(t *testing.T) {
+	e, file, s := linked(t)
+	e.put(t, teamB, "demo", map[string]string{"color": "of-b"})
+	other := e.create(t, bob, "a: text\n", remove("a"))
+	ofB := e.link(t, bob, set("demo", "color", "b"))
+	var ofA []string
+	for range 101 {
+		ofA = append(ofA, e.link(t, alice, set("demo", "color", "b")))
+	}
+	if status, body := upload(t, s, ofB, other); status != http.StatusOK {
+		t.Errorf("link of team-b: %d %s", status, body)
+	}
+	if status, _ := upload(t, s, ofA[0], file); status != http.StatusGone {
+		t.Errorf("oldest link of team-a: %d", status)
+	}
+	if status, body := upload(t, s, ofA[1], file); status != http.StatusOK {
+		t.Errorf("second link of team-a: %d %s", status, body)
+	}
 }
 
 func TestLinkWorksOnce(t *testing.T) {
 	e, file, s := linked(t)
-	path := e.link(t, alice, set("demo", "password", "b"))
+	path := e.link(t, alice, set("demo", "color", "b"))
 	status, body := upload(t, s, path, file)
 	if status != http.StatusOK || e.decrypt(t, alice, []byte(body))["b"] != "of-a" {
 		t.Fatalf("%d %s", status, body)
@@ -84,7 +139,7 @@ func TestLinkWorksOnce(t *testing.T) {
 
 func TestLinkIsSpentByABrokenFile(t *testing.T) {
 	e, file, s := linked(t)
-	path := e.link(t, alice, set("demo", "password", "b"))
+	path := e.link(t, alice, set("demo", "color", "b"))
 	if status, body := upload(t, s, path, []byte("a: [")); status != http.StatusUnprocessableEntity || body != `{"error":"invalid_file"}`+"\n" {
 		t.Errorf("broken file: %d %s", status, body)
 	}
@@ -97,12 +152,12 @@ func TestLinkEndsAfterTenMinutes(t *testing.T) {
 	e, file, s := linked(t)
 	now := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
 	e.svc.now = func() time.Time { return now }
-	_, expires, _, err := e.svc.Link(ctx, alice, Request{Edits: []Spec{set("demo", "password", "b")}})
+	_, expires, _, err := e.svc.Link(ctx, alice, Request{Edits: []Spec{set("demo", "color", "b")}})
 	must(t, err)
 	if !expires.Equal(now.Add(10 * time.Minute)) {
 		t.Errorf("expires = %v", expires)
 	}
-	early, late := e.link(t, alice, set("demo", "password", "b")), e.link(t, alice, set("demo", "password", "b"))
+	early, late := e.link(t, alice, set("demo", "color", "b")), e.link(t, alice, set("demo", "color", "b"))
 	now = now.Add(10*time.Minute - time.Second)
 	if status, body := upload(t, s, early, file); status != http.StatusOK {
 		t.Errorf("before the end: %d %s", status, body)
@@ -115,7 +170,7 @@ func TestLinkEndsAfterTenMinutes(t *testing.T) {
 
 func TestTwoUploadsAtOnce(t *testing.T) {
 	e, file, s := linked(t)
-	path := e.link(t, alice, set("demo", "password", "b"))
+	path := e.link(t, alice, set("demo", "color", "b"))
 	var wg sync.WaitGroup
 	statuses := make([]int, 2)
 	for i := range statuses {
@@ -129,13 +184,13 @@ func TestTwoUploadsAtOnce(t *testing.T) {
 
 func TestLinkEditsOnlyItsTenant(t *testing.T) {
 	e, file, s := linked(t)
-	e.put(t, teamB, "demo", map[string]string{"password": "of-b"})
+	e.put(t, teamB, "demo", map[string]string{"color": "of-b"})
 	other := e.create(t, bob, "a: text\n", remove("a"))
 
-	if status, body := upload(t, s, e.link(t, alice, set("demo", "password", "b")), other); status != http.StatusUnprocessableEntity || body != `{"error":"recipients_refused"}`+"\n" {
+	if status, body := upload(t, s, e.link(t, alice, set("demo", "color", "b")), other); status != http.StatusUnprocessableEntity || body != `{"error":"recipients_refused"}`+"\n" {
 		t.Errorf("file of the other tenant: %d %s", status, body)
 	}
-	status, body := upload(t, s, e.link(t, alice, set("demo", "password", "b")), file)
+	status, body := upload(t, s, e.link(t, alice, set("demo", "color", "b")), file)
 	if status != http.StatusOK || e.decrypt(t, alice, []byte(body))["b"] != "of-a" {
 		t.Errorf("file of its tenant: %d %s", status, body)
 	}

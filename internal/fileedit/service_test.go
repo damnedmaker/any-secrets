@@ -3,6 +3,7 @@ package fileedit
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/base64"
 	"path/filepath"
 	"regexp"
@@ -43,6 +44,7 @@ var (
 
 type env struct {
 	svc   *Service
+	db    string
 	store *store.Store
 	vault *vault.Vault
 	keys  map[domain.TenantID]sopsfile.Keys
@@ -76,14 +78,15 @@ func newKeys(t *testing.T) sopsfile.Keys {
 
 func setup(t *testing.T) *env {
 	t.Helper()
-	st, err := store.Open(ctx, config.Database{Driver: "sqlite", URL: "file:" + filepath.Join(t.TempDir(), "a.db")})
+	db := filepath.Join(t.TempDir(), "a.db")
+	st, err := store.Open(ctx, config.Database{Driver: "sqlite", URL: "file:" + db})
 	must(t, err)
 	t.Cleanup(func() { _ = st.Close() })
 	m, err := crypt.ParseMaster([]byte(base64.StdEncoding.EncodeToString(bytes.Repeat([]byte("m"), 32))))
 	must(t, err)
 	v, err := vault.Open(ctx, st, m, []domain.TenantID{teamA, teamB})
 	must(t, err)
-	e := &env{store: st, vault: v, keys: map[domain.TenantID]sopsfile.Keys{teamA: newKeys(t), teamB: newKeys(t)}}
+	e := &env{db: db, store: st, vault: v, keys: map[domain.TenantID]sopsfile.Keys{teamA: newKeys(t), teamB: newKeys(t)}}
 	e.svc = New(st, v, e.keys, publicURL, func(entry Entry) {
 		e.mu.Lock()
 		defer e.mu.Unlock()
@@ -209,9 +212,9 @@ func TestGuessingThroughTheMAC(t *testing.T) {
 
 func TestFileOfAnotherTenant(t *testing.T) {
 	e := setup(t)
-	e.put(t, teamB, "demo", map[string]string{"password": "of-b"})
+	e.put(t, teamB, "demo", map[string]string{"color": "of-b"})
 	file := e.create(t, alice, "a: text\n", remove("a"))
-	out, _, err := e.svc.Edit(ctx, bob, Request{Edits: []Spec{set("demo", "password", "a")}}, file)
+	out, _, err := e.svc.Edit(ctx, bob, Request{Edits: []Spec{set("demo", "color", "a")}}, file)
 	wantRefusal(t, err, domain.CodeRecipientsRefused, "")
 	if out != nil {
 		t.Error("a refused call returned a file")
@@ -220,19 +223,33 @@ func TestFileOfAnotherTenant(t *testing.T) {
 
 func TestSecretOfAnotherTenant(t *testing.T) {
 	e := setup(t)
-	e.put(t, teamA, "demo", map[string]string{"password": "of-a"})
-	r := Request{Create: true, Edits: []Spec{remove("a"), set("demo", "password", "data", "password")}}
+	e.put(t, teamA, "demo", map[string]string{"color": "of-a"})
+	r := Request{Create: true, Edits: []Spec{remove("a"), set("demo", "color", "data", "color")}}
 	out, used, err := e.svc.Edit(ctx, bob, r, []byte("a: text\n"))
 	wantRefusal(t, err, domain.CodeNotFound, "edits[1]")
 	if out != nil {
 		t.Error("a refused call returned a file")
 	}
 	entry := e.last(t)
-	paths := []string{`["a"]`, `["data","password"]`}
+	paths := []string{`["a"]`, `["data","color"]`}
 	if entry.By != "bob" || entry.Tenant != teamB || entry.Err == nil ||
 		!slices.Equal(entry.Used.Secrets, []string{"demo"}) || !slices.Equal(entry.Used.Paths, paths) ||
 		!slices.Equal(used.Paths, paths) {
 		t.Errorf("audit of a failed call = %+v", entry)
+	}
+}
+
+func TestFileIsReturnedOnlyAfterItIsRegistered(t *testing.T) {
+	e := setup(t)
+	db, err := sql.Open("sqlite", "file:"+e.db)
+	must(t, err)
+	defer func() { _ = db.Close() }()
+	_, err = db.Exec("CREATE TRIGGER no_register BEFORE INSERT ON written_files BEGIN SELECT RAISE(ABORT, 'no'); END")
+	must(t, err)
+
+	out, _, err := e.svc.Edit(ctx, alice, Request{Create: true, Edits: []Spec{remove("a")}}, []byte("a: text\n"))
+	if out != nil || domain.CodeOf(err) != domain.CodeInternal {
+		t.Errorf("out = %q, err = %v, want no file and internal", out, err)
 	}
 }
 
