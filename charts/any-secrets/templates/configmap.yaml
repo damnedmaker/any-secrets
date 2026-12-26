@@ -1,0 +1,17 @@
+{{- $config := deepCopy .Values.config -}}
+{{- /* set, not mergeOverwrite: an empty dict.file must win over the user's value */ -}}
+{{- $server := default (dict) $config.server -}}
+{{- $_ := set $server "listen" "0.0.0.0:8080" -}}
+{{- $_ := set $config "server" $server -}}
+{{- $dict := default (dict) $config.dict -}}
+{{- $_ := set $dict "file" (ternary "/etc/any-secrets/dict/tenants.yaml" "" (ne (include "any-secrets.dictSecret" .) "")) -}}
+{{- $_ := set $config "dict" $dict -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "any-secrets.fullname" . }}
+  labels:
+    {{- include "any-secrets.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    {{- toYaml $config | nindent 4 }}

@@ -1,0 +1,103 @@
+# any-secrets chart. The only secret values it takes are tenantSecrets.tenants;
+# keep them in an encrypted values file, or use tenantSecrets.existingSecret.
+# Everything else is referenced by the name of a Secret you create yourself.
+
+image:
+  repository: ghcr.io/szymonrychu/any-secrets
+  # Empty means the chart appVersion, which the OCI-published chart sets to the
+  # release version. Pin image.tag to the X.Y.Z you want on a checkout install.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+# Secrets (type kubernetes.io/dockerconfigjson) for pulling the image from a
+# private registry, as a list of {name: secret}.
+imagePullSecrets: []
+
+# The YAML config mounted at /etc/any-secrets/config.yaml. Never put secret
+# values here. The chart sets server.listen and dict.file itself.
+# config:
+#   server:
+#     public_url: https://secrets.example.test
+#   auth:
+#     oidc: {issuer: https://auth.example.test/realms/example, audience: any-secrets}
+#   sops:
+#     pgp_public_keys:
+#       - |
+#         -----BEGIN PGP PUBLIC KEY BLOCK-----
+#         (example)
+#   tenancy:
+#     tenants:
+#       - name: team-a
+#         groups: [any-secrets-team-a]
+#         age_recipient: age1example
+config: {}
+
+keys:
+  # Required. Secret holding master.key and one age-<tenant>.key per tenant,
+  # mounted at /etc/any-secrets/keys.
+  secretName: ""
+
+# Secrets declared by the deployment, by tenant. Give one of the two.
+tenantSecrets:
+  # Name of a Secret with the key tenants.yaml, in place of the dict below.
+  existingSecret: ""
+  # tenants:
+  #   team-a:
+  #     mail-relay:
+  #       description: Login of the example mail relay
+  #       keys:
+  #         username: example-user
+  #         password: not-a-real-password
+  tenants: {}
+
+database:
+  # postgres or sqlite. Postgres is external: any-secrets does not deploy one.
+  driver: postgres
+
+# Environment variables read from existing Secrets, by name and key.
+secretEnv:
+  # ANY_SECRETS_DATABASE__URL, required when database.driver is postgres.
+  databaseUrl:
+    secretName: ""
+    key: url
+
+# With Postgres, run `any-secrets migrate` in an initContainer before the server starts.
+migrate:
+  enabled: true
+
+persistence:
+  # SQLite data volume; ignored when database.driver is postgres.
+  enabled: true
+  size: 1Gi
+  storageClass: ""
+  accessModes: [ReadWriteOnce]
+
+service:
+  type: ClusterIP
+  port: 8080
+
+resources: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 5
