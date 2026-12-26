@@ -27,6 +27,11 @@ type Authenticator func(r *http.Request) (domain.Principal, error)
 // upload handler sets its own deadline.
 const readTimeout = 30 * time.Second
 
+// writeTimeout bounds one request from its headers to the end of its answer: a
+// slow body and then the work. A client that does not read its answer would
+// otherwise hold its place among the requests worked on for ever.
+const writeTimeout = 60 * time.Second
+
 // grace is how long Serve waits for in-flight requests on shutdown.
 const grace = 10 * time.Second
 
@@ -54,6 +59,8 @@ type Options struct {
 	Log   *slog.Logger
 	// ReadTimeout replaces readTimeout.
 	ReadTimeout time.Duration
+	// WriteTimeout replaces writeTimeout.
+	WriteTimeout time.Duration
 	// Forbidden, when set, is told of a valid login refused for its tenant:
 	// TenantID is the refused one if it can be a tenant's name, else empty.
 	Forbidden func(p domain.Principal)
@@ -116,6 +123,9 @@ type Server struct {
 func New(o Options) *Server {
 	if o.ReadTimeout == 0 {
 		o.ReadTimeout = readTimeout
+	}
+	if o.WriteTimeout == 0 {
+		o.WriteTimeout = writeTimeout
 	}
 	if o.Log == nil {
 		o.Log = slog.Default()
@@ -234,7 +244,7 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 // gracefully: in-flight requests get grace to finish. It returns nil after a
 // clean shutdown.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
-	srv := &http.Server{Handler: s.mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: s.o.ReadTimeout}
+	srv := &http.Server{Handler: s.mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: s.o.ReadTimeout, WriteTimeout: s.o.WriteTimeout}
 	done := make(chan error, 1)
 	go func() { done <- srv.Serve(ln) }()
 	select {

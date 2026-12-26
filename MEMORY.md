@@ -22,3 +22,4 @@ Decisions and dead ends, newest last, one dated entry each.
 - 2026-12-26: `http.Server.ReadTimeout` is 30 s, since a request without a login had no body deadline. It also ends the context of a call that runs longer.
 - 2026-12-26: one tenant can slow down another, as the 4 file slots are shared (a small edit waited 9 s behind 100 large ones). Left as it is.
 - 2026-12-26: a generated secret whose name the dict declares later stops the dict of all tenants, and the next start ("the dict has names of generated secrets"). Left as the spec says; the owner deletes the secret.
+- 2026-12-26: `http.Server.WriteTimeout` is 60 s: without it clients that do not read their answers keep all 8 places.

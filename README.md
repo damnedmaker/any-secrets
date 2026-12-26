@@ -97,7 +97,7 @@ A tool error is a fixed code, at times with a place such as `edits[1]`; an uploa
 - One request to `/mcp` is at most 1 MiB, one file at most 256 KiB.
 - A call holds at most 64 edits, a path 32 parts, a `keys` argument 32 keys.
 - 8 MCP requests are worked on at once; the others wait.
-- A request must arrive within 30 s, and a call that takes longer is given up.
+- A request must arrive within 30 s, and a call that takes longer is given up. Request and answer together end after 60 s, so a client that does not read its answer is cut off.
 - A file holds at most 5,000 YAML nodes and comment lines together.
 - 4 files are worked on at once; the others wait.
 - 100 open links per tenant, the oldest is dropped; the request a link keeps is at most 64 KiB.

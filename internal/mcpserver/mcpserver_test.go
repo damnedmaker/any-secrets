@@ -5,12 +5,16 @@ import (
 	"context"
 	"encoding/base64"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/szymonrychu/any-secrets/internal/api"
 	"github.com/szymonrychu/any-secrets/internal/config"
 	"github.com/szymonrychu/any-secrets/internal/crypt"
 	"github.com/szymonrychu/any-secrets/internal/domain"
@@ -101,5 +105,72 @@ func TestInternalErrorIsOnlyInternal(t *testing.T) {
 	}
 	if len(entries) != 1 || domain.CodeOf(entries[0].Err) != domain.CodeInternal {
 		t.Errorf("audit %+v", entries)
+	}
+}
+
+// Clients that do not read their answers hold every place only until the write
+// timeout of the server.
+func TestUnreadAnswersFreeTheirPlaces(t *testing.T) {
+	s := api.New(api.Options{MCP: Handler(Options{}), WriteTimeout: 2 * time.Second,
+		Auth: func(*http.Request) (domain.Principal, error) { return domain.Principal{Subject: "s"}, nil }})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ctx, ln) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+
+	// The answer to an unknown tool quotes its name, so it is as large as the
+	// request: more than the socket buffers take.
+	body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"` + strings.Repeat("a", maxBody-200) + `"}}`
+	request := "POST /mcp HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json\r\n" +
+		"Accept: application/json, text/event-stream\r\nContent-Length: " + strconv.Itoa(len(body)) + "\r\n\r\n" + body
+	stuck := make([]net.Conn, maxAtOnce)
+	for i := range stuck {
+		c, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = c.Close() }()
+		if err := c.(*net.TCPConn).SetReadBuffer(4096); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.WriteString(c, request); err != nil {
+			t.Fatal(err)
+		}
+		stuck[i] = c
+	}
+	// The first byte of each answer shows that all places are taken.
+	for _, c := range stuck {
+		if _, err := c.Read(make([]byte, 1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(500 * time.Millisecond)
+
+	next, err := http.NewRequest(http.MethodPost, "http://"+ln.Addr().String()+"/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	next.Header.Set("Content-Type", "application/json")
+	next.Header.Set("Accept", "application/json, text/event-stream")
+	started := time.Now()
+	res, err := (&http.Client{Timeout: 4 * time.Second}).Do(next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("status %d", res.StatusCode)
+	}
+	if waited := time.Since(started); waited < 500*time.Millisecond {
+		t.Errorf("answered after %s: the places were not all held", waited)
 	}
 }
