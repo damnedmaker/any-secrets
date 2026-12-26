@@ -123,31 +123,38 @@ func TestServeShutsDownOnCancelAndFailsReadiness(t *testing.T) {
 	}
 }
 
-// A request without a login must not hold its connection for ever: its body is
-// read before the refusal is sent.
-func TestSlowBodyIsCutOff(t *testing.T) {
-	s := api.New(api.Options{MCP: http.NotFoundHandler(), ReadTimeout: 200 * time.Millisecond,
-		Auth: func(*http.Request) (domain.Principal, error) {
-			return domain.Principal{}, &domain.Unauthenticated{Reason: "missing token"}
-		}})
+// dialServer serves o on a real listener until the test ends and returns a
+// connection to it, which is closed before the server shuts down.
+func dialServer(t *testing.T, o api.Options) net.Conn {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- s.Serve(ctx, ln) }()
-	defer func() {
+	go func() { done <- api.New(o).Serve(ctx, ln) }()
+	t.Cleanup(func() {
 		cancel()
 		if err := <-done; err != nil {
 			t.Error(err)
 		}
-	}()
+	})
 	c, err := net.Dial("tcp", ln.Addr().String())
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = c.Close() }()
+	t.Cleanup(func() { _ = c.Close() })
+	return c
+}
+
+// A request without a login must not hold its connection for ever: its body is
+// read before the refusal is sent.
+func TestSlowBodyIsCutOff(t *testing.T) {
+	c := dialServer(t, api.Options{MCP: http.NotFoundHandler(), ReadTimeout: 200 * time.Millisecond,
+		Auth: func(*http.Request) (domain.Principal, error) {
+			return domain.Principal{}, &domain.Unauthenticated{Reason: "missing token"}
+		}})
 	if _, err := io.WriteString(c, "POST /mcp HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\na"); err != nil {
 		t.Fatal(err)
 	}
@@ -161,5 +168,30 @@ func TestSlowBodyIsCutOff(t *testing.T) {
 	_ = res.Body.Close()
 	if res.StatusCode != http.StatusUnauthorized {
 		t.Errorf("status %d", res.StatusCode)
+	}
+}
+
+// A client that does not read its answer must not hold its handler for ever. The
+// handler writes without end, so it blocks whatever the socket buffers take.
+func TestUnreadAnswerIsCutOff(t *testing.T) {
+	ended := make(chan struct{})
+	c := dialServer(t, api.Options{WriteTimeout: 500 * time.Millisecond,
+		Auth: func(*http.Request) (domain.Principal, error) { return domain.Principal{Subject: "s"}, nil },
+		MCP: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			defer close(ended)
+			block := make([]byte, 64<<10)
+			for {
+				if _, err := w.Write(block); err != nil {
+					return
+				}
+			}
+		})})
+	if _, err := io.WriteString(c, "GET /mcp HTTP/1.1\r\nHost: x\r\n\r\n"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Error("the handler is still writing")
 	}
 }
