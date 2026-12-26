@@ -34,6 +34,16 @@ func Log(log *slog.Logger, e fileedit.Entry) {
 	}
 }
 
+// Refused writes the line of a valid login that was refused for its tenant, so
+// that no tool was reached. p.TenantID is the refused tenant, or empty.
+func Refused(log *slog.Logger, p domain.Principal) {
+	attrs := []any{"tool", "mcp", "by", p.By(), "sub", p.Subject}
+	if p.TenantID != "" {
+		attrs = append(attrs, "tenant", string(p.TenantID))
+	}
+	log.Info("audit", append(attrs, "link", false, "result", string(domain.CodeForbidden))...)
+}
+
 // errorType is all that is said about an internal error: the text of a library
 // error can quote what it worked on. fileedit has already reduced its errors to
 // a refusal and the type.

@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bufio"
 	"context"
 	"io"
 	"net"
@@ -119,5 +120,46 @@ func TestServeShutsDownOnCancelAndFailsReadiness(t *testing.T) {
 	s.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/readyz", nil))
 	if w.Code != http.StatusServiceUnavailable {
 		t.Errorf("readyz after shutdown = %d, want 503", w.Code)
+	}
+}
+
+// A request without a login must not hold its connection for ever: its body is
+// read before the refusal is sent.
+func TestSlowBodyIsCutOff(t *testing.T) {
+	s := api.New(api.Options{MCP: http.NotFoundHandler(), ReadTimeout: 200 * time.Millisecond,
+		Auth: func(*http.Request) (domain.Principal, error) {
+			return domain.Principal{}, &domain.Unauthenticated{Reason: "missing token"}
+		}})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- s.Serve(ctx, ln) }()
+	defer func() {
+		cancel()
+		if err := <-done; err != nil {
+			t.Error(err)
+		}
+	}()
+	c, err := net.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	if _, err := io.WriteString(c, "POST /mcp HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\na"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.SetReadDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	res, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = res.Body.Close()
+	if res.StatusCode != http.StatusUnauthorized {
+		t.Errorf("status %d", res.StatusCode)
 	}
 }

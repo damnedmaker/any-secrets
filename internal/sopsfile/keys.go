@@ -36,7 +36,7 @@ var (
 
 // ParsePGP reads exactly one armored PGP key that can encrypt and is not expired.
 func ParsePGP(armored string) (PGPKey, error) {
-	if strings.Count(armored, "-----BEGIN PGP") != 1 {
+	if strings.Count(armored, "-----BEGIN PGP") != 1 || !strings.Contains(armored, "-----BEGIN PGP PUBLIC KEY BLOCK-----") {
 		return PGPKey{}, errPGPKey
 	}
 	ring, err := openpgp.ReadArmoredKeyRing(strings.NewReader(armored))

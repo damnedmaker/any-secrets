@@ -23,8 +23,13 @@ import (
 	"github.com/szymonrychu/any-secrets/internal/version"
 )
 
-// maxBody bounds one HTTP request body.
-const maxBody = 1 << 20
+const (
+	// maxBody bounds one HTTP request body.
+	maxBody = 1 << 20
+	// maxAtOnce is how many requests are worked on at once: each takes many
+	// times its size in memory.
+	maxAtOnce = 8
+)
 
 // PrincipalFunc returns the authenticated caller of a request.
 type PrincipalFunc func(ctx context.Context) (domain.Principal, bool)
@@ -45,8 +50,34 @@ func Handler(o Options) http.Handler {
 	quiet := slog.New(slog.DiscardHandler)
 	s := mcp.NewServer(&mcp.Implementation{Name: "any-secrets", Version: version.Version}, &mcp.ServerOptions{Logger: quiet})
 	register(s, o)
-	return mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
-		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: quiet, MaxRequestBodyBytes: maxBody})
+	return limited(mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return s },
+		&mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true, Logger: quiet}))
+}
+
+// limited reads the body, at most maxBody, and then lets at most maxAtOnce
+// requests be worked on. A slow body holds no place.
+func limited(h http.Handler) http.Handler {
+	slots := make(chan struct{}, maxAtOnce)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+		if err != nil {
+			status := http.StatusBadRequest
+			var over *http.MaxBytesError
+			if errors.As(err, &over) {
+				status = http.StatusRequestEntityTooLarge
+			}
+			http.Error(w, http.StatusText(status), status)
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-r.Context().Done():
+			return
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		h.ServeHTTP(w, r)
+	})
 }
 
 // toolFunc runs one tool and notes in used what it touched.
@@ -65,11 +96,11 @@ func add[In, Out any](s *mcp.Server, o Options, tool *mcp.Tool, records bool, f 
 		var out Out
 		var err error
 		recorded := false
-		switch {
+		switch bad := decode(req.Params.Arguments, &in); {
 		case !ok:
 			err = domain.Refuse(domain.CodeForbidden)
-		case decode(req.Params.Arguments, &in) != nil:
-			err = domain.RefuseAt(domain.CodeInvalidInput, "arguments")
+		case bad != nil:
+			err = refused(bad)
 		default:
 			recorded = records
 			out, err = guarded(ctx, p, in, &used, f)
@@ -99,6 +130,16 @@ func guarded[In, Out any](ctx context.Context, p domain.Principal, in In, used *
 		}
 	}()
 	return f(ctx, p, in, used)
+}
+
+// refused is the refusal of arguments that do not decode: the one a list gave,
+// else invalid_input.
+func refused(err error) error {
+	var refusal *domain.Error
+	if errors.As(err, &refusal) {
+		return refusal
+	}
+	return domain.RefuseAt(domain.CodeInvalidInput, "arguments")
 }
 
 // decode reads the arguments of a call strictly: a field no tool has is refused.

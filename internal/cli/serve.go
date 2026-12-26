@@ -86,6 +86,8 @@ func serve(ctx context.Context, cmd *cobra.Command, cfg *config.Config) (err err
 		Files:    files,
 		Ready:    st.Ping,
 		Log:      log,
+		// Written whatever log.level says, as every audit line.
+		Forbidden: func(p domain.Principal) { audit.Refused(auditLog, p) },
 	})
 	ln, err := net.Listen("tcp", cfg.Server.Listen)
 	if err != nil {

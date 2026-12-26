@@ -18,3 +18,7 @@ Decisions and dead ends, newest last, one dated entry each.
 - 2026-12-26: the register check of `fileedit` stays between `Load` and `Decrypt`; without it a guessed value is accepted.
 - 2026-12-26: `mcpserver` registers tools with the low-level `AddTool` and decodes the arguments itself: the typed `AddTool` of the SDK answers a schema failure before the handler, with text that quotes the arguments and no audit line. The SDK gets a logger that discards, as it logs method errors.
 - 2026-12-26: audit lines have their own logger at info, so `log.level` cannot turn them off.
+- 2026-12-26: the lists of a tool call are refused over their limit before their entries are decoded, and 8 MCP requests are worked on at once: 1 MiB of empty edits, 8 at once, took over 1 GiB.
+- 2026-12-26: `http.Server.ReadTimeout` is 30 s, since a request without a login had no body deadline. It also ends the context of a call that runs longer.
+- 2026-12-26: one tenant can slow down another, as the 4 file slots are shared (a small edit waited 9 s behind 100 large ones). Left as it is.
+- 2026-12-26: a generated secret whose name the dict declares later stops the dict of all tenants, and the next start ("the dict has names of generated secrets"). Left as the spec says; the owner deletes the secret.

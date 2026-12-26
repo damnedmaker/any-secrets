@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"strconv"
@@ -51,14 +52,14 @@ type keySpec struct {
 }
 
 type generateInput struct {
-	Name        string             `json:"name"`
-	Description string             `json:"description,omitempty" jsonschema:"one line of at most 300 characters"`
-	Keys        map[string]keySpec `json:"keys" jsonschema:"the values to make, by key name"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty" jsonschema:"one line of at most 300 characters"`
+	Keys        keyMap `json:"keys" jsonschema:"the values to make, by key name"`
 }
 
 type regenerateInput struct {
-	Name string   `json:"name"`
-	Keys []string `json:"keys"`
+	Name string  `json:"name"`
+	Keys keyList `json:"keys"`
 }
 
 type deleteInput struct {
@@ -73,6 +74,103 @@ type changedOutput struct {
 	Note    string   `json:"note,omitempty"`
 }
 
+// The most entries of the lists of the arguments, those of fileedit, sopsfile
+// and vault. A longer list is refused before its entries are decoded: a request
+// holds far more of them than the server has memory for.
+const (
+	maxEdits = 64
+	maxParts = 32
+	maxKeys  = 32
+)
+
+// errLongPath is a path of more than maxParts.
+var errLongPath = errors.New("the path is too long")
+
+// entries splits a JSON list, refusing with over one of more than limit.
+func entries(b []byte, limit int, over error) ([]json.RawMessage, error) {
+	var raw []json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return nil, err
+	}
+	if len(raw) > limit {
+		return nil, over
+	}
+	return raw, nil
+}
+
+type editList []editInput
+
+// UnmarshalJSON reads each edit as strictly as the arguments are read.
+func (l *editList) UnmarshalJSON(b []byte) error {
+	raw, err := entries(b, maxEdits, domain.RefuseAt(domain.CodeInvalidInput, "edits"))
+	if err != nil {
+		return err
+	}
+	*l = make(editList, len(raw))
+	for i, r := range raw {
+		if err := decode(r, &(*l)[i]); err != nil {
+			if errors.Is(err, errLongPath) {
+				return domain.RefuseAt(domain.CodeBadPath, fmt.Sprintf("edits[%d]", i))
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+type pathList []pathPart
+
+func (l *pathList) UnmarshalJSON(b []byte) error {
+	raw, err := entries(b, maxParts, errLongPath)
+	if err != nil {
+		return err
+	}
+	*l = make(pathList, len(raw))
+	for i, r := range raw {
+		if err := (*l)[i].UnmarshalJSON(r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type keyList []string
+
+func (l *keyList) UnmarshalJSON(b []byte) error {
+	raw, err := entries(b, maxKeys, domain.RefuseAt(domain.CodeInvalidInput, "keys"))
+	if err != nil {
+		return err
+	}
+	*l = make(keyList, len(raw))
+	for i, r := range raw {
+		if err := json.Unmarshal(r, &(*l)[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+type keyMap map[string]keySpec
+
+func (m *keyMap) UnmarshalJSON(b []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(b, &raw); err != nil {
+		return err
+	}
+	if len(raw) > maxKeys {
+		return domain.RefuseAt(domain.CodeInvalidInput, "keys")
+	}
+	*m = make(keyMap, len(raw))
+	for name, r := range raw {
+		var k keySpec
+		if err := decode(r, &k); err != nil {
+			return err
+		}
+		(*m)[name] = k
+	}
+	return nil
+}
+
 // pathPart is one step of a path: a key name or a list index.
 type pathPart struct{ v any }
 
@@ -85,6 +183,7 @@ func (p *pathPart) UnmarshalJSON(b []byte) error {
 	if err := dec.Decode(&v); err != nil {
 		return err
 	}
+	p.v = nil
 	switch v := v.(type) {
 	case string:
 		p.v = v
@@ -107,18 +206,18 @@ func index(n json.Number) any {
 }
 
 type editInput struct {
-	Op      string     `json:"op" jsonschema:"set or remove"`
-	Path    []pathPart `json:"path" jsonschema:"map keys and list indexes"`
-	Secret  string     `json:"secret,omitempty"`
-	Key     string     `json:"key,omitempty" jsonschema:"the key of the secret; this or pattern"`
-	Pattern string     `json:"pattern,omitempty" jsonschema:"text around {key} placeholders of the secret"`
-	Base64  bool       `json:"base64,omitempty" jsonschema:"for the data block of a Kubernetes Secret"`
+	Op      string   `json:"op" jsonschema:"set or remove"`
+	Path    pathList `json:"path" jsonschema:"map keys and list indexes"`
+	Secret  string   `json:"secret,omitempty"`
+	Key     string   `json:"key,omitempty" jsonschema:"the key of the secret; this or pattern"`
+	Pattern string   `json:"pattern,omitempty" jsonschema:"text around {key} placeholders of the secret"`
+	Base64  bool     `json:"base64,omitempty" jsonschema:"for the data block of a Kubernetes Secret"`
 }
 
 type fileEditInput struct {
-	Content *string     `json:"content,omitempty" jsonschema:"the encrypted file; leave out to get a link"`
-	Create  bool        `json:"create,omitempty"`
-	Edits   []editInput `json:"edits"`
+	Content *string  `json:"content,omitempty" jsonschema:"the encrypted file; leave out to get a link"`
+	Create  bool     `json:"create,omitempty"`
+	Edits   editList `json:"edits"`
 }
 
 type fileEditOutput struct {

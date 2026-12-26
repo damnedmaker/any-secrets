@@ -443,6 +443,20 @@ func TestNothingShowsAValue(t *testing.T) {
 		"edits": edits(set("demo-database", "code", "app", "list", 0.5))})
 	r.refused(alice, "invalid_input: arguments", "file_edit", map[string]any{"content": 7, "edits": edit})
 
+	r.refused(alice, "invalid_input: arguments", "file_edit", map[string]any{"content": file,
+		"edits": edits(map[string]any{"op": "set", "path": []any{"a"}, "value": "typed-by-an-agent"})})
+
+	// A valid login refused for its tenant has its line too.
+	wrong, err := http.NewRequest(http.MethodPost, base+"/t/team-b/mcp", strings.NewReader("{}"))
+	must(t, err)
+	answer, err := (&http.Client{Transport: bearer(d.issuer.Token(t, map[string]any{"sub": "sub-alice", "preferred_username": "alice", "groups": []string{"any-secrets-team-a"}}))}).Do(wrong)
+	must(t, err)
+	_ = answer.Body.Close()
+	if answer.StatusCode != http.StatusForbidden {
+		t.Errorf("another tenant: %d", answer.StatusCode)
+	}
+	r.calls++
+
 	r.ok(alice, "secret_search", map[string]any{"query": "demo"})
 	if deleted := r.ok(alice, "secret_delete", map[string]any{"name": "demo-database"}); deleted["note"] != note {
 		t.Errorf("delete: %v", deleted)
@@ -522,6 +536,7 @@ func check(t *testing.T, r *run, log string) {
 	has(map[string]any{"tool": "file_edit", "by": "alice", "sub": "sub-alice", "tenant": "team-a", "lost_comments": 1.0, "link": false, "result": "ok"})
 	has(map[string]any{"tool": "file_upload", "by": "alice", "sub": "sub-alice", "secrets": []any{"demo-database@2"}, "paths": []any{`["data","other"]`}, "link": true, "result": "ok"})
 	has(map[string]any{"tool": "secret_regenerate", "secrets": []any{"demo-database@2"}, "result": "ok"})
+	has(map[string]any{"tool": "mcp", "by": "alice", "sub": "sub-alice", "tenant": "team-b", "result": "forbidden"})
 	has(map[string]any{"tool": "secret_generate", "by": "alice", "result": "invalid_input"})
 	// Nobody is known for an unknown link: the line holds no caller.
 	has(map[string]any{"tool": "file_upload", "by": nil, "sub": nil, "tenant": nil, "link": true, "result": "link_gone"})
