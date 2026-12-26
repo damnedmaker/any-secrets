@@ -164,7 +164,11 @@ func TestOutputCheck(t *testing.T) {
 	foreign := newIdentity(t).Recipient().String()
 
 	for name, out := range map[string][]byte{
-		"a plain value":                 setKey(t, sealed.Content, "a", "x"),
+		// Values are changed in place, so that only their form differs.
+		"a plain value": replace(t, sealed.Content, at(doc, "a").Value, "x"),
+		// sops reads such a value and ignores the rest, so only the output check
+		// sees it.
+		"text after a ciphertext":       replace(t, sealed.Content, at(doc, "a").Value, at(doc, "a").Value+" x"),
 		"a plain comment":               comment("# note"),
 		"a comment that does not open":  comment("#" + other),
 		"a foreign recipient":           replace(t, sealed.Content, k.keys.Identity.Recipient().String(), foreign),
