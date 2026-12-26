@@ -129,6 +129,21 @@ func TestFilesTooBigToWorkOn(t *testing.T) {
 			t.Errorf("%s: refused after %s", name, took)
 		}
 	}
+
+	// Within the limit, but YAML also ends a line at "\r": counting only "\n"
+	// puts every block at the blank lines and reads them all once per block.
+	var blocks strings.Builder
+	blocks.WriteString(strings.Repeat("\r", 3000))
+	for i := range 2400 {
+		fmt.Fprintf(&blocks, "k%d: |\n", i)
+	}
+	blocks.WriteString(strings.Repeat("\n", 200000))
+	start := time.Now()
+	_, err := Skeleton([]byte(blocks.String()))
+	must(t, err)
+	if took := time.Since(start); took > 4*time.Second {
+		t.Errorf("blocks and blank lines: read in %s", took)
+	}
 }
 
 func TestRefusedSkeletons(t *testing.T) {
@@ -162,6 +177,8 @@ func TestOutputCheck(t *testing.T) {
 	other, err := aes.NewCipher().Encrypt(sops.Comment{Value: " note"}, sealed.DataKey, "elsewhere:")
 	must(t, err)
 	foreign := newIdentity(t).Recipient().String()
+	mac, err := aes.NewCipher().Encrypt("00", sealed.DataKey, now.Format(time.RFC3339))
+	must(t, err)
 
 	for name, out := range map[string][]byte{
 		// Values are changed in place, so that only their form differs.
@@ -173,6 +190,7 @@ func TestOutputCheck(t *testing.T) {
 		"a comment that does not open":  comment("#" + other),
 		"a foreign recipient":           replace(t, sealed.Content, k.keys.Identity.Recipient().String(), foreign),
 		"a file that lacks the comment": comment("#"),
+		"a changed MAC":                 replace(t, sealed.Content, at(doc, "sops", "mac").Value, mac),
 	} {
 		if _, ok := verify(out, k.keys, settled, settled); ok {
 			t.Errorf("%s is accepted", name)

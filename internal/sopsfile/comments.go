@@ -1,6 +1,7 @@
 package sopsfile
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/getsops/sops/v3"
@@ -26,15 +27,45 @@ func encryptedComment(v string) bool {
 	return m != nil && m[1] == "comment"
 }
 
+// lineEnds turns everything YAML ends a line at into "\n", so that lines are
+// numbered as in the parsed nodes.
+var lineEnds = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\u0085", "\n", "\u2028", "\n", "\u2029", "\n")
+
 // sourceComments is the number of comments of a file, counted in its text: the
 // YAML library itself drops some. doc is the parsed content.
 func sourceComments(content []byte, doc *yaml.Node) int {
-	lines := strings.Split(string(content), "\n")
+	lines := strings.Split(lineEnds.Replace(string(content)), "\n")
 	text := make([][]rune, len(lines))
 	for i, l := range lines {
 		text[i] = []rune(l)
 	}
-	listed := hideStrings(text, doc)
+	var scalars []*yaml.Node
+	var starts []int
+	listed := 0
+	var walk func(n *yaml.Node)
+	walk = func(n *yaml.Node) {
+		starts = append(starts, n.Line)
+		if n.Kind == yaml.ScalarNode {
+			scalars = append(scalars, n)
+		}
+		for _, c := range n.Content {
+			if n.Kind == yaml.SequenceNode && encryptedComment(c.Value) {
+				listed++
+			}
+			walk(c)
+		}
+	}
+	walk(doc)
+	slices.Sort(starts)
+	for _, n := range scalars {
+		// A string ends before the next node starts, or on that line for a quoted
+		// one. So no line is read for more than one block.
+		end := len(text)
+		if i, _ := slices.BinarySearch(starts, n.Line+1); i < len(starts) {
+			end = min(end, starts[i])
+		}
+		hideString(text, n, end)
+	}
 	for _, line := range text {
 		for i, r := range line {
 			if r == '#' && (i == 0 || line[i-1] == ' ' || line[i-1] == '\t') {
@@ -46,39 +77,35 @@ func sourceComments(content []byte, doc *yaml.Node) int {
 	return listed
 }
 
-// hideStrings blanks the quoted and block strings below n, which may hold a "#"
-// that starts no comment. It returns how many list items are encrypted comments.
-func hideStrings(text [][]rune, n *yaml.Node) (listed int) {
-	for _, c := range n.Content {
-		if n.Kind == yaml.SequenceNode && encryptedComment(c.Value) {
-			listed++
-		}
-		listed += hideStrings(text, c)
-	}
-	if n.Kind != yaml.ScalarNode || n.Line < 1 || n.Line > len(text) {
-		return listed
+// hideString blanks a quoted or block string, which may hold a "#" that starts no
+// comment. end is the line of the next node, counted from 1.
+func hideString(text [][]rune, n *yaml.Node, end int) {
+	if n.Line < 1 || n.Line > end {
+		return
 	}
 	switch {
 	case n.Style&(yaml.SingleQuotedStyle|yaml.DoubleQuotedStyle) != 0:
-		hideQuoted(text, n.Line-1, n.Column-1)
-	case n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0:
+		hideQuoted(text[:end], n.Line-1, n.Column-1)
+	case n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 && n.Value != "":
 		// The block is every following line that is indented as far as its first.
 		indent := 0
-		for _, line := range text[n.Line:] {
-			spaces := len(line) - len([]rune(strings.TrimLeft(string(line), " ")))
+		for _, line := range text[n.Line:end] {
+			spaces := 0
+			for spaces < len(line) && line[spaces] == ' ' {
+				spaces++
+			}
 			if spaces == len(line) {
 				continue
 			}
 			if indent == 0 {
 				indent = spaces
 			}
-			if spaces < indent || indent == 0 || n.Value == "" {
+			if spaces < indent || indent == 0 {
 				break
 			}
 			clear(line)
 		}
 	}
-	return listed
 }
 
 // hideQuoted blanks the quoted string that starts at or after this place.
