@@ -35,6 +35,26 @@ func TestFormatsAreFixed(t *testing.T) {
 	if got := hex.EncodeToString(mac); got != "801937b67e946b243f734c4917bd6b857d51a12db4d3ab352bf183b879b9f965" {
 		t.Errorf("file MAC = %s", got)
 	}
+
+	// Rows written once, with made-up inputs, that must open for good.
+	wrapped, err := hex.DecodeString("29604e1e5fccf8c359340da7a668b88746eb45bfda6c1e53f7f7522c93514347" +
+		"451075eaa35d43f9265497d6b3f279adcac527fe78e2f1de85eae404")
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := m.Unwrap("team-a", wrapped)
+	if err != nil {
+		t.Fatalf("the fixed wrapped tenant key: %v", err)
+	}
+	sealed, err := hex.DecodeString("971958e8fed9f1c49b80713ebe7fdf9dac7494eb966aa44f" +
+		"e403abccbbbea486bfb242bc642f")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := k.Open(Ref{Tenant: "team-a", SecretID: "s1", Key: "password", Version: 3}, sealed)
+	if err != nil || string(plain) != "demo-value" {
+		t.Errorf("the fixed sealed value = %q, %v", plain, err)
+	}
 }
 
 func TestValueOpensOnlyInItsPlace(t *testing.T) {

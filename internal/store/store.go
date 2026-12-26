@@ -63,10 +63,10 @@ func Open(ctx context.Context, d config.Database) (*Store, error) {
 	}
 	path, params, err := sqliteURL(d.URL)
 	if err != nil {
-		return nil, fmt.Errorf("open sqlite %q: %w", d.URL, err)
+		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 	if path == "" || strings.Contains(path, ":memory:") || params.Get("mode") == "memory" {
-		return nil, fmt.Errorf("open sqlite %q: in-memory databases are not supported (the read and write pools would differ)", d.URL)
+		return nil, errors.New("open sqlite: in-memory databases are not supported (the read and write pools would differ)")
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -150,13 +150,20 @@ func (s *Store) Tx(ctx context.Context, fn func(tx *Tx) error) error {
 	})
 }
 
-// Read runs fn in a read-only transaction.
+// Read runs fn in a read-only transaction whose statements all see one moment.
 func (s *Store) Read(ctx context.Context, fn func(tx *Tx) error) error {
 	return s.run(ctx, s.ro, true, fn)
 }
 
 func (s *Store) run(ctx context.Context, db *sql.DB, readOnly bool, fn func(tx *Tx) error) error {
-	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: readOnly})
+	opts := &sql.TxOptions{ReadOnly: readOnly}
+	// Postgres takes a new snapshot per statement at its default level. Writes
+	// keep that level: they must see what was committed while they waited for
+	// the advisory lock.
+	if readOnly && s.pg {
+		opts.Isolation = sql.LevelRepeatableRead
+	}
+	tx, err := db.BeginTx(ctx, opts)
 	if err != nil {
 		return err
 	}
