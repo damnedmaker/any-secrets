@@ -18,12 +18,17 @@ const (
 	MaxFile = 256 << 10
 	// maxDepth is the most levels of maps and lists, the root included.
 	maxDepth = 32
+	// maxItems is the most YAML nodes, keys included, and comment lines. sops
+	// compares the keys of a map with each other, so its time grows with the
+	// square of their number, and it keeps and encrypts every comment line.
+	maxItems = 5000
 
 	metadataKey = "sops"
 	suffix      = "_unencrypted"
 )
 
-// parse runs checks 1 and 2 and returns the root map.
+// parse runs checks 1 and 2 and returns the document node; its one child is the
+// root map.
 func parse(content []byte) (*yaml.Node, error) {
 	if len(content) > MaxFile {
 		return nil, domain.Refuse(domain.CodeTooLarge)
@@ -43,10 +48,22 @@ func parse(content []byte) (*yaml.Node, error) {
 	case !errors.Is(err, io.EOF):
 		return nil, invalid
 	}
+	if items(&doc) > maxItems {
+		return nil, domain.Refuse(domain.CodeTooLarge)
+	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode || !plainTree(doc.Content[0], 1) {
 		return nil, invalid
 	}
-	return doc.Content[0], nil
+	return &doc, nil
+}
+
+// items is the number of nodes and comment lines of n.
+func items(n *yaml.Node) int {
+	count := 1 + len(commentLines(n))
+	for _, c := range n.Content {
+		count += items(c)
+	}
+	return count
 }
 
 // plainTree reports whether the node holds only what check 2 allows.

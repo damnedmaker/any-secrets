@@ -35,6 +35,10 @@ var encrypted = regexp.MustCompile(`^ENC\[AES256_GCM,data:[^,]+,iv:[^,]+,tag:[^,
 // Sealed is an encrypted file, with its new data key and its digest.
 type Sealed struct {
 	Content, DataKey, Digest []byte
+	// LostComments is the number of comment lines of the loaded file that Content
+	// does not hold because sops does not read or write them. Comments of
+	// removed entries are not counted.
+	LostComments int
 }
 
 // Seal encrypts the tree under a new data key to the recipients of k. Nothing of
@@ -56,18 +60,21 @@ func (f *File) Seal(k Keys, now time.Time) (s Sealed, err error) {
 	if err != nil {
 		return Sealed{}, internal
 	}
-	out, err := encrypt(f.tree.Branches[0], key, sops.Metadata{KeyGroups: []sops.KeyGroup{group}, UnencryptedSuffix: suffix, Version: version, LastModified: now})
+	out, settled, err := encrypt(f.tree.Branches[0], key, sops.Metadata{KeyGroups: []sops.KeyGroup{group}, UnencryptedSuffix: suffix, Version: version, LastModified: now})
 	if err != nil {
+		// A file that could not be sent back is the one refusal of the caller's
+		// making.
+		if domain.CodeOf(err) == domain.CodeTooLarge {
+			return Sealed{}, domain.Refuse(domain.CodeTooLarge)
+		}
 		return Sealed{}, internal
 	}
-	if len(out) > MaxFile {
-		return Sealed{}, domain.Refuse(domain.CodeTooLarge)
-	}
-	digest, ok := verify(out, k, f.tree.Branches[0])
+	digest, ok := verify(out, k, f.tree.Branches[0], settled)
 	if !ok {
 		return Sealed{}, internal
 	}
-	return Sealed{Content: out, DataKey: key, Digest: digest}, nil
+	lost := f.lost + max(0, treeComments(f.tree.Branches[0])-treeComments(settled))
+	return Sealed{Content: out, DataKey: key, Digest: digest, LostComments: lost}, nil
 }
 
 // keyGroup is the one key group: the tenant's age recipient and all PGP keys,
@@ -120,34 +127,35 @@ func armored(key []byte, open func(io.Writer) (io.WriteCloser, io.Closer, error)
 	return b.String(), nil
 }
 
-// encrypt returns the file of the plain tree. A comment is bound to the map or
+// encrypt returns the file of the plain tree, and the tree with its comments
+// where that file has them. A comment is bound to the map or
 // list it was encrypted in, and writing YAML can move it to another one, where
 // it no longer decrypts. So the tree is encrypted again with the comments where
 // the written file has them, until none moves.
-func encrypt(plain sops.TreeBranch, key []byte, meta sops.Metadata) ([]byte, error) {
+func encrypt(plain sops.TreeBranch, key []byte, meta sops.Metadata) ([]byte, sops.TreeBranch, error) {
 	cipher := aes.NewCipher()
 	for range maxRounds {
 		tree := sops.Tree{Branches: sops.TreeBranches{clone(plain).(sops.TreeBranch)}, Metadata: meta}
 		mac, err := tree.Encrypt(key, cipher)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if tree.Metadata.MessageAuthenticationCode, err = cipher.Encrypt(mac, key, meta.LastModified.Format(time.RFC3339)); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		out, written, err := emit(tree)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		plaintexts := map[string]any{}
 		pair(tree.Branches[0], plain, plaintexts)
 		moved := restore(written, plaintexts).(sops.TreeBranch)
 		if bytes.Equal(layout(moved), layout(plain)) {
-			return out, nil
+			return out, moved, nil
 		}
 		plain = moved
 	}
-	return nil, domain.Refuse(domain.CodeInternal)
+	return nil, nil, domain.Refuse(domain.CodeInternal)
 }
 
 // pair notes the plaintext of every ciphertext of a tree and the plain tree it
@@ -224,7 +232,7 @@ func clone(v any) any {
 
 // emit writes the tree, loads it and writes it again until the bytes stay the
 // same: comments can move in the first round. It also returns the tree as loaded
-// from those bytes.
+// from those bytes. Bytes that would be refused as too large are not loaded.
 func emit(tree sops.Tree) ([]byte, sops.TreeBranch, error) {
 	store := &yamlstore.Store{}
 	out, err := store.EmitEncryptedFile(tree)
@@ -232,6 +240,9 @@ func emit(tree sops.Tree) ([]byte, sops.TreeBranch, error) {
 		return nil, nil, err
 	}
 	for range maxRounds {
+		if _, err := parse(out); err != nil {
+			return nil, nil, err
+		}
 		loaded, err := store.LoadEncryptedFile(out)
 		if err != nil {
 			return nil, nil, err
@@ -249,31 +260,28 @@ func emit(tree sops.Tree) ([]byte, sops.TreeBranch, error) {
 }
 
 // verify is the output check: all values and comments are ciphertext, the
-// recipients are those of k, and decrypting gives the edited tree again. It
-// returns the digest of the output.
-func verify(out []byte, k Keys, edited sops.TreeBranch) ([]byte, bool) {
-	root, err := parse(out)
-	if err != nil {
+// recipients are those of k, and decrypting gives the edited values and every
+// comment of the settled tree. It returns the digest of the output.
+func verify(out []byte, k Keys, edited, settled sops.TreeBranch) ([]byte, bool) {
+	doc, err := parse(out)
+	if err != nil || !commentsEncrypted(doc) {
 		return nil, false
 	}
-	if _, err := checkBlock(value(root, metadataKey), k); err != nil {
-		return nil, false
-	}
-	// The document node holds comments too.
-	var doc yaml.Node
-	if yaml.Unmarshal(out, &doc) != nil || !commentsEncrypted(&doc) {
-		return nil, false
-	}
+	root := doc.Content[0]
 	for i := 0; i+1 < len(root.Content); i += 2 {
 		if root.Content[i].Value != metadataKey && !valuesEncrypted(root.Content[i+1]) {
 			return nil, false
 		}
 	}
+	// Load compares the recipients with those of k.
 	f, err := Load(out, k)
 	if err != nil || f.Decrypt() != nil {
 		return nil, false
 	}
-	return f.Digest(), bytes.Equal(content(f.tree.Branches[0]), content(edited))
+	// A comment that does not decrypt stays as its ciphertext, so only the
+	// layout with comments tells it apart.
+	got := f.tree.Branches[0]
+	return f.Digest(), bytes.Equal(content(got), content(edited)) && bytes.Equal(layout(got), layout(settled))
 }
 
 // valuesEncrypted reports whether every value below n that is not null or empty
@@ -297,12 +305,9 @@ func valuesEncrypted(n *yaml.Node) bool {
 // commentsEncrypted reports whether every comment line on n and below it that is
 // not empty is ciphertext.
 func commentsEncrypted(n *yaml.Node) bool {
-	for _, comment := range []string{n.HeadComment, n.LineComment, n.FootComment} {
-		for line := range strings.SplitSeq(comment, "\n") {
-			text := strings.TrimPrefix(strings.TrimSpace(line), "#")
-			if text != "" && !encrypted.MatchString(text) {
-				return false
-			}
+	for _, line := range commentLines(n) {
+		if text := strings.TrimPrefix(line, "#"); text != "" && !encrypted.MatchString(text) {
+			return false
 		}
 	}
 	return !slices.ContainsFunc(n.Content, func(c *yaml.Node) bool { return !commentsEncrypted(c) })

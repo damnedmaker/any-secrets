@@ -2,6 +2,7 @@ package sopsfile
 
 import (
 	"bytes"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -105,6 +106,84 @@ func TestRefusedFiles(t *testing.T) {
 	if n := requests.Load(); n != 0 {
 		t.Fatalf("the address in the file got %d requests", n)
 	}
+}
+
+// sops takes seconds and gigabytes for these, so they are refused before it sees
+// them. Without the limit the first takes half a minute.
+func TestFilesTooBigToWorkOn(t *testing.T) {
+	var keys strings.Builder
+	for i := range 36000 {
+		fmt.Fprintf(&keys, "a%x:\n", i)
+	}
+	for name, content := range map[string]string{
+		"36000 keys":          keys.String(),
+		"87000 comment lines": "a: 1\n" + strings.Repeat("#\n", 87000) + "b: 2\n",
+	} {
+		if len(content) > MaxFile {
+			t.Fatalf("%s: %d bytes", name, len(content))
+		}
+		start := time.Now()
+		_, err := Skeleton([]byte(content))
+		wantCode(t, err, domain.CodeTooLarge)
+		if took := time.Since(start); took > 10*time.Second {
+			t.Errorf("%s: refused after %s", name, took)
+		}
+	}
+}
+
+func TestRefusedSkeletons(t *testing.T) {
+	for name, content := range map[string]string{
+		"a sops key":                  "a: 1\nsops: {}\n",
+		"an empty comment in a list":  "a:\n    - x\n    #\n    - y\n",
+		"an integer above int64":      "a: 9223372036854775808\n",
+		"such an integer in the list": "a: [18446744073709551615]\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Skeleton([]byte(content))
+			wantCode(t, err, domain.CodeInvalidFile)
+		})
+	}
+}
+
+// Seal relies on the output check, so it is run here on what it must refuse.
+func TestOutputCheck(t *testing.T) {
+	k := newKit(t)
+	sealed := k.skeleton(t, "a: x\n# note\nb: y\n")
+	settled := k.open(t, sealed.Content).tree.Branches[0]
+	if _, ok := verify(sealed.Content, k.keys, settled, settled); !ok {
+		t.Fatal("a sealed file is refused")
+	}
+	doc := parseNode(t, sealed.Content)
+	note := at(doc).Content[2].HeadComment
+	if !strings.HasPrefix(note, "#ENC[") {
+		t.Fatalf("no comment on b: %q", note)
+	}
+	comment := func(with string) []byte { return replace(t, sealed.Content, note, with) }
+	other, err := aes.NewCipher().Encrypt(sops.Comment{Value: " note"}, sealed.DataKey, "elsewhere:")
+	must(t, err)
+	foreign := newIdentity(t).Recipient().String()
+
+	for name, out := range map[string][]byte{
+		// Values are changed in place, so that only their form differs.
+		"a plain value": replace(t, sealed.Content, at(doc, "a").Value, "x"),
+		// sops reads such a value and ignores the rest, so only the output check
+		// sees it.
+		"text after a ciphertext":       replace(t, sealed.Content, at(doc, "a").Value, at(doc, "a").Value+" x"),
+		"a plain comment":               comment("# note"),
+		"a comment that does not open":  comment("#" + other),
+		"a foreign recipient":           replace(t, sealed.Content, k.keys.Identity.Recipient().String(), foreign),
+		"a file that lacks the comment": comment("#"),
+	} {
+		if _, ok := verify(out, k.keys, settled, settled); ok {
+			t.Errorf("%s is accepted", name)
+		}
+	}
+
+	// An empty comment in a list does not come back as one, so Seal must refuse
+	// what the check refuses.
+	f := &File{plain: true, tree: sops.Tree{Branches: sops.TreeBranches{{{Key: "a", Value: []any{"x", sops.Comment{}}}}}}}
+	_, err = f.Seal(k.keys, now)
+	wantCode(t, err, domain.CodeInternal)
 }
 
 func TestKnownDataKeyIsReplaced(t *testing.T) {
