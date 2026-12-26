@@ -69,55 +69,55 @@ func TestSync(t *testing.T) {
 	}{
 		{
 			name:     "create",
-			dict:     map[string]vault.Entry{"relay": entry("Relay", "username", "fake-user", "password", "fake-1"), "other": other},
+			dict:     map[string]vault.Entry{"relay": entry("Relay", "host", "fake-host", "token", "fake-1"), "other": other},
 			changes:  vault.Changes{Created: []string{"team-a/other", "team-a/relay"}},
 			version:  1,
-			versions: map[string]int{"username": 1, "password": 1},
-			values:   map[string]string{"username": "fake-user", "password": "fake-1"},
+			versions: map[string]int{"host": 1, "token": 1},
+			values:   map[string]string{"host": "fake-host", "token": "fake-1"},
 		},
 		{
 			name:     "unchanged",
-			dict:     map[string]vault.Entry{"relay": entry("Relay", "username", "fake-user", "password", "fake-1"), "other": other},
+			dict:     map[string]vault.Entry{"relay": entry("Relay", "host", "fake-host", "token", "fake-1"), "other": other},
 			version:  1,
-			versions: map[string]int{"username": 1, "password": 1},
-			kept:     []string{"username", "password"},
-			values:   map[string]string{"username": "fake-user", "password": "fake-1"},
+			versions: map[string]int{"host": 1, "token": 1},
+			kept:     []string{"host", "token"},
+			values:   map[string]string{"host": "fake-host", "token": "fake-1"},
 		},
 		{
 			name:     "description only",
-			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "username", "fake-user", "password", "fake-1"), "other": other},
+			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "host", "fake-host", "token", "fake-1"), "other": other},
 			changes:  vault.Changes{Updated: []string{"team-a/relay"}},
 			version:  1,
-			versions: map[string]int{"username": 1, "password": 1},
-			kept:     []string{"username", "password"},
-			values:   map[string]string{"username": "fake-user", "password": "fake-1"},
+			versions: map[string]int{"host": 1, "token": 1},
+			kept:     []string{"host", "token"},
+			values:   map[string]string{"host": "fake-host", "token": "fake-1"},
 		},
 		{
 			name:     "update one key",
-			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "username", "fake-user", "password", "fake-2"), "other": other},
+			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "host", "fake-host", "token", "fake-2"), "other": other},
 			changes:  vault.Changes{Updated: []string{"team-a/relay"}},
 			version:  2,
-			versions: map[string]int{"username": 1, "password": 2},
-			kept:     []string{"username"},
-			values:   map[string]string{"username": "fake-user", "password": "fake-2"},
+			versions: map[string]int{"host": 1, "token": 2},
+			kept:     []string{"host"},
+			values:   map[string]string{"host": "fake-host", "token": "fake-2"},
 		},
 		{
 			name:     "remove a key",
-			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "password", "fake-2"), "other": other},
+			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "token", "fake-2"), "other": other},
 			changes:  vault.Changes{Updated: []string{"team-a/relay"}},
 			version:  3,
-			versions: map[string]int{"password": 2},
-			kept:     []string{"password"},
-			values:   map[string]string{"password": "fake-2"},
+			versions: map[string]int{"token": 2},
+			kept:     []string{"token"},
+			values:   map[string]string{"token": "fake-2"},
 		},
 		{
 			name:     "delete",
-			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "password", "fake-2")},
+			dict:     map[string]vault.Entry{"relay": entry("Mail relay", "token", "fake-2")},
 			changes:  vault.Changes{Deleted: []string{"team-a/other"}},
 			version:  3,
-			versions: map[string]int{"password": 2},
-			kept:     []string{"password"},
-			values:   map[string]string{"password": "fake-2"},
+			versions: map[string]int{"token": 2},
+			kept:     []string{"token"},
+			values:   map[string]string{"token": "fake-2"},
 		},
 	} {
 		var before map[string]store.Value
@@ -153,14 +153,14 @@ func TestSync(t *testing.T) {
 
 func TestNameConflictChangesNothing(t *testing.T) {
 	e := setup(t)
-	syncDict(t, e.vault, vault.Dict{teamA: {"old": entry("", "password", "fake-1")}})
-	generate(t, e.vault, alice, "taken", "", map[string]vault.KeySpec{"password": {}})
-	generate(t, e.vault, bob, "also-taken", "", map[string]vault.KeySpec{"password": {}})
+	syncDict(t, e.vault, vault.Dict{teamA: {"old": entry("", "token", "fake-1")}})
+	generate(t, e.vault, alice, "taken", "", map[string]vault.KeySpec{"token": {}})
+	generate(t, e.vault, bob, "also-taken", "", map[string]vault.KeySpec{"token": {}})
 	before := resolve(t, e.vault, teamA, "taken")
 
 	_, err := e.vault.Sync(ctx, vault.Dict{
-		teamA: {"new": entry("", "password", "fake-2"), "taken": entry("", "password", "fake-3")},
-		teamB: {"also-taken": entry("", "password", "fake-4")},
+		teamA: {"new": entry("", "token", "fake-2"), "taken": entry("", "token", "fake-3")},
+		teamB: {"also-taken": entry("", "token", "fake-4")},
 	})
 	if err == nil || !strings.Contains(err.Error(), "team-a/taken") || !strings.Contains(err.Error(), "team-b/also-taken") {
 		t.Errorf("Sync = %v", err)
@@ -176,10 +176,10 @@ func TestNameConflictChangesNothing(t *testing.T) {
 func TestEmptyDictRemovesHelmEntriesAndMissingFileDoesNot(t *testing.T) {
 	e := setup(t)
 	syncDict(t, e.vault, vault.Dict{
-		teamA: {"relay": entry("", "password", "fake-1")},
-		teamB: {"relay": entry("", "password", "fake-2")},
+		teamA: {"relay": entry("", "token", "fake-1")},
+		teamB: {"relay": entry("", "token", "fake-2")},
 	})
-	generate(t, e.vault, alice, "mine", "", map[string]vault.KeySpec{"password": {}})
+	generate(t, e.vault, alice, "mine", "", map[string]vault.KeySpec{"token": {}})
 	missing := filepath.Join(t.TempDir(), "tenants.yaml")
 
 	if _, err := vault.ReadDict(missing); err == nil {
@@ -195,11 +195,21 @@ func TestEmptyDictRemovesHelmEntriesAndMissingFileDoesNot(t *testing.T) {
 		t.Errorf("secrets = %v", got)
 	}
 
+	// A tenant that left the config keeps its key, but the dict may not name it.
+	v, err := vault.Open(ctx, e.store, master(t, "m"), []domain.TenantID{teamA})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = v.Sync(ctx, vault.Dict{teamB: {"relay": entry("", "token", "fake-3")}})
+	if err == nil || !strings.Contains(err.Error(), "unknown tenant team-b") {
+		t.Errorf("Sync with a removed tenant = %v", err)
+	}
+
 	d, err := vault.ReadDict("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := syncDict(t, e.vault, d)
+	got := syncDict(t, v, d)
 	if !slices.Equal(got.Deleted, []string{"team-a/relay", "team-b/relay"}) {
 		t.Errorf("deleted = %v", got.Deleted)
 	}
@@ -210,15 +220,15 @@ func TestEmptyDictRemovesHelmEntriesAndMissingFileDoesNot(t *testing.T) {
 
 func TestAgentsCannotChangeHelmEntries(t *testing.T) {
 	e := setup(t)
-	syncDict(t, e.vault, vault.Dict{teamA: {"relay": entry("", "password", "fake-1")}})
+	syncDict(t, e.vault, vault.Dict{teamA: {"relay": entry("", "token", "fake-1")}})
 
-	_, err := e.vault.Generate(ctx, alice, "relay", "", map[string]vault.KeySpec{"password": {}})
+	_, err := e.vault.Generate(ctx, alice, "relay", "", map[string]vault.KeySpec{"token": {}})
 	wantCode(t, err, domain.CodeNameTaken)
-	_, err = e.vault.Regenerate(ctx, alice, "relay", []string{"password"})
+	_, err = e.vault.Regenerate(ctx, alice, "relay", []string{"token"})
 	wantCode(t, err, domain.CodeHelmOwned)
 	_, err = e.vault.Delete(ctx, alice, "relay")
 	wantCode(t, err, domain.CodeHelmOwned)
-	if got := resolve(t, e.vault, teamA, "relay"); got.Values["password"] != "fake-1" || got.Version != 1 {
+	if got := resolve(t, e.vault, teamA, "relay"); got.Values["token"] != "fake-1" || got.Version != 1 {
 		t.Error("the helm entry changed")
 	}
 }
@@ -290,22 +300,22 @@ func TestFollowPicksUpAChange(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	password := func() string {
+	token := func() string {
 		r, err := e.vault.Resolve(ctx, teamA, "relay")
 		if err != nil {
 			return ""
 		}
-		return r.Values["password"]
+		return r.Values["token"]
 	}
 	dict := func(value string) string {
-		return "tenants:\n  team-a:\n    relay:\n      keys:\n        password: " + value + "\n"
+		return "tenants:\n  team-a:\n    relay:\n      keys:\n        token: " + value + "\n"
 	}
 
 	mount(dict("fake-1"))
 	log := follow(t, e.vault, path)
-	eventually(t, func() bool { return password() == "fake-1" })
+	eventually(t, func() bool { return token() == "fake-1" })
 	mount(dict("fake-2"))
-	eventually(t, func() bool { return password() == "fake-2" })
+	eventually(t, func() bool { return token() == "fake-2" })
 
 	mount(dict("[fake-3"))
 	eventually(t, func() bool { return strings.Contains(log.String(), "the dict is not valid YAML") })
@@ -313,41 +323,41 @@ func TestFollowPicksUpAChange(t *testing.T) {
 	if got := strings.Count(log.String(), "the dict is not valid YAML"); got != 1 {
 		t.Errorf("the failure was logged %d times", got)
 	}
-	if password() != "fake-2" || strings.Contains(log.String(), "fake-") {
+	if token() != "fake-2" || strings.Contains(log.String(), "fake-") {
 		t.Errorf("after a broken file: log %q", log)
 	}
 
 	// A sync that fails is tried again, so it succeeds once the name is free.
-	generate(t, e.vault, alice, "mine", "", map[string]vault.KeySpec{"password": {}})
-	mount(dict("fake-4") + "    mine:\n      keys:\n        password: fake-5\n")
+	generate(t, e.vault, alice, "mine", "", map[string]vault.KeySpec{"token": {}})
+	mount(dict("fake-4") + "    mine:\n      keys:\n        token: fake-5\n")
 	eventually(t, func() bool { return strings.Contains(log.String(), "team-a/mine") })
 	if _, err := e.vault.Delete(ctx, alice, "mine"); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, func() bool { return password() == "fake-4" })
+	eventually(t, func() bool { return token() == "fake-4" })
 }
 
 func TestSyncErrorsHoldNoValue(t *testing.T) {
 	e := setup(t)
-	syncDict(t, e.vault, vault.Dict{teamA: {"relay": entry("", "password", "fake-1")}})
+	syncDict(t, e.vault, vault.Dict{teamA: {"relay": entry("", "token", "fake-1")}})
 	const value = "Zz9value"
 	in := func(entry string) string { return "tenants:\n  team-a:\n" + entry }
-	good := "    ok:\n      keys:\n        password: " + value + "\n"
+	good := "    ok:\n      keys:\n        token: " + value + "\n"
 	for name, c := range map[string]struct {
 		file string
 		want []string
 	}{
-		"broken":          {in("    a:\n      keys:\n        password: [" + value + "\n"), []string{"the dict is not valid YAML"}},
+		"broken":          {in("    a:\n      keys:\n        token: [" + value + "\n"), []string{"the dict is not valid YAML"}},
 		"wrong type":      {in("    a:\n      keys: " + value + "\n"), []string{"the dict is not valid YAML"}},
 		"unknown field":   {in("    a:\n      " + value + ": x\n"), []string{"the dict is not valid YAML"}},
 		"value as a key":  {in("    a:\n      keys:\n        " + value + ": x\n        " + value + ": y\n"), []string{"the dict is not valid YAML"}},
 		"two documents":   {in(good) + "---\ntenants: {}\n", []string{"one document"}},
 		"no tenants":      {"", []string{"no tenants"}},
-		"bad key name":    {in("    a:\n      keys: {password:" + value + "}\n"), []string{"team-a", "entry a", "key name"}},
-		"bad entry name":  {in("    ? \"a " + value + "\"\n    : {keys: {password: x}}\n"), []string{"team-a", "entry name"}},
+		"bad key name":    {in("    a:\n      keys: {token:" + value + "}\n"), []string{"team-a", "entry a", "key name"}},
+		"bad entry name":  {in("    ? \"a " + value + "\"\n    : {keys: {token: x}}\n"), []string{"team-a", "entry name"}},
 		"bad tenant name": {"tenants:\n  \"" + value + " x\": {}\n", []string{"unknown tenant"}},
 		"unknown tenant":  {in(good) + "  team-z: {}\n", []string{"unknown tenant team-z"}},
-		"bad description": {in("    a:\n      description: \"" + value + "\\t\"\n      keys: {password: x}\n"), []string{"team-a", "entry a", "description"}},
+		"bad description": {in("    a:\n      description: \"" + value + "\\t\"\n      keys: {token: x}\n"), []string{"team-a", "entry a", "description"}},
 		"no keys":         {in(good + "    a:\n"), []string{"team-a", "entry a", "no keys"}},
 		"empty value":     {in(good + "    a:\n      keys:\n        token:\n"), []string{"team-a", "entry a", "key token"}},
 	} {

@@ -77,7 +77,7 @@ func (v *Vault) checkDict(d Dict) error {
 		switch {
 		case !domain.ValidName(string(t)):
 			return errors.New("the dict has an unknown tenant")
-		case v.keys[t] == nil:
+		case !slices.Contains(v.tenants, t):
 			return fmt.Errorf("the dict has the unknown tenant %s", t)
 		}
 		for _, name := range slices.Sorted(maps.Keys(d[t])) {
