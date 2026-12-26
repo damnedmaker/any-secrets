@@ -1,0 +1,142 @@
+package fileedit
+
+import (
+	"bytes"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/szymonrychu/any-secrets/internal/domain"
+)
+
+func serve(t *testing.T, e *env) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.Handle("POST /files/{token}", e.svc)
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	return s
+}
+
+// link makes a link and returns its path on the server.
+func (e *env) link(t *testing.T, p domain.Principal, edits ...Spec) string {
+	t.Helper()
+	command, _, _, err := e.svc.Link(ctx, p, Request{Edits: edits})
+	must(t, err)
+	_, rest, ok := strings.Cut(command, " "+publicURL)
+	token, _, ok2 := strings.Cut(rest, " ")
+	if !ok || !ok2 {
+		t.Fatalf("command = %q", command)
+	}
+	want := "curl -sS --fail-with-body --data-binary @FILE " + publicURL + token + " -o FILE.new && mv FILE.new FILE"
+	if command != want {
+		t.Fatalf("command = %q", command)
+	}
+	return token
+}
+
+func upload(t *testing.T, s *httptest.Server, path string, content []byte) (int, string) {
+	t.Helper()
+	res, err := s.Client().Post(s.URL+path, "application/octet-stream", bytes.NewReader(content))
+	if err != nil {
+		t.Error(err)
+		return 0, ""
+	}
+	defer func() { _ = res.Body.Close() }()
+	body, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Error(err)
+	}
+	if res.StatusCode == http.StatusOK && (res.Header.Get("Content-Type") != "application/yaml" || res.Header.Get("Cache-Control") != "no-store") {
+		t.Errorf("headers = %v", res.Header)
+	}
+	return res.StatusCode, string(body)
+}
+
+const gone = `{"error":"link_gone"}` + "\n"
+
+// linked is an env with a secret, a file of team-a and a server.
+func linked(t *testing.T) (*env, []byte, *httptest.Server) {
+	t.Helper()
+	e := setup(t)
+	e.put(t, teamA, "demo", map[string]string{"password": "of-a"})
+	return e, e.create(t, alice, "a: text\n", remove("a")), serve(t, e)
+}
+
+func TestLinkWorksOnce(t *testing.T) {
+	e, file, s := linked(t)
+	path := e.link(t, alice, set("demo", "password", "b"))
+	status, body := upload(t, s, path, file)
+	if status != http.StatusOK || e.decrypt(t, alice, []byte(body))["b"] != "of-a" {
+		t.Fatalf("%d %s", status, body)
+	}
+	if entry := e.last(t); !entry.Link || entry.By != "alice" || entry.Err != nil || len(entry.Used.Secrets) != 1 || entry.Used.Secrets[0] != "demo@1" {
+		t.Errorf("audit of the upload = %+v", entry)
+	}
+	if status, body := upload(t, s, path, file); status != http.StatusGone || body != gone {
+		t.Errorf("second upload: %d %s", status, body)
+	}
+}
+
+func TestLinkIsSpentByABrokenFile(t *testing.T) {
+	e, file, s := linked(t)
+	path := e.link(t, alice, set("demo", "password", "b"))
+	if status, body := upload(t, s, path, []byte("a: [")); status != http.StatusUnprocessableEntity || body != `{"error":"invalid_file"}`+"\n" {
+		t.Errorf("broken file: %d %s", status, body)
+	}
+	if status, body := upload(t, s, path, file); status != http.StatusGone || body != gone {
+		t.Errorf("after it: %d %s", status, body)
+	}
+}
+
+func TestLinkEndsAfterTenMinutes(t *testing.T) {
+	e, file, s := linked(t)
+	now := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
+	e.svc.now = func() time.Time { return now }
+	_, expires, _, err := e.svc.Link(ctx, alice, Request{Edits: []Spec{set("demo", "password", "b")}})
+	must(t, err)
+	if !expires.Equal(now.Add(10 * time.Minute)) {
+		t.Errorf("expires = %v", expires)
+	}
+	early, late := e.link(t, alice, set("demo", "password", "b")), e.link(t, alice, set("demo", "password", "b"))
+	now = now.Add(10*time.Minute - time.Second)
+	if status, body := upload(t, s, early, file); status != http.StatusOK {
+		t.Errorf("before the end: %d %s", status, body)
+	}
+	now = now.Add(time.Second)
+	if status, body := upload(t, s, late, file); status != http.StatusGone || body != gone {
+		t.Errorf("at the end: %d %s", status, body)
+	}
+}
+
+func TestTwoUploadsAtOnce(t *testing.T) {
+	e, file, s := linked(t)
+	path := e.link(t, alice, set("demo", "password", "b"))
+	var wg sync.WaitGroup
+	statuses := make([]int, 2)
+	for i := range statuses {
+		wg.Go(func() { statuses[i], _ = upload(t, s, path, file) })
+	}
+	wg.Wait()
+	if statuses[0]+statuses[1] != http.StatusOK+http.StatusGone {
+		t.Errorf("statuses = %v", statuses)
+	}
+}
+
+func TestLinkEditsOnlyItsTenant(t *testing.T) {
+	e, file, s := linked(t)
+	e.put(t, teamB, "demo", map[string]string{"password": "of-b"})
+	other := e.create(t, bob, "a: text\n", remove("a"))
+
+	if status, body := upload(t, s, e.link(t, alice, set("demo", "password", "b")), other); status != http.StatusUnprocessableEntity || body != `{"error":"recipients_refused"}`+"\n" {
+		t.Errorf("file of the other tenant: %d %s", status, body)
+	}
+	status, body := upload(t, s, e.link(t, alice, set("demo", "password", "b")), file)
+	if status != http.StatusOK || e.decrypt(t, alice, []byte(body))["b"] != "of-a" {
+		t.Errorf("file of its tenant: %d %s", status, body)
+	}
+}
