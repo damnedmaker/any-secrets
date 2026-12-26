@@ -3,6 +3,7 @@ package sopsfile
 import (
 	"crypto/subtle"
 	"io"
+	"slices"
 	"strings"
 	"time"
 
@@ -23,6 +24,8 @@ type File struct {
 	tree    sops.Tree
 	dataKey []byte
 	digest  []byte
+	// lost is the number of comments of the file that sops did not read.
+	lost int
 	// plain says that the tree holds no ciphertext: it is a skeleton, or was
 	// decrypted and its MAC matched.
 	plain bool
@@ -48,10 +51,11 @@ func Load(content []byte, k Keys) (f *File, err error) {
 	code := domain.CodeInvalidFile
 	defer guard(&err, &code)
 
-	root, err := parse(content)
+	doc, err := parse(content)
 	if err != nil {
 		return nil, err
 	}
+	root := doc.Content[0]
 	enc, err := checkBlock(value(root, metadataKey), k)
 	if err != nil {
 		return nil, err
@@ -68,7 +72,8 @@ func Load(content []byte, k Keys) (f *File, err error) {
 		return nil, domain.Refuse(domain.CodeDecryptFailed)
 	}
 	code = domain.CodeDecryptFailed
-	return &File{tree: tree, dataKey: key, digest: digest(tree.Branches[0])}, nil
+	lost := max(0, sourceComments(content, doc)-treeComments(tree.Branches[0]))
+	return &File{tree: tree, dataKey: key, digest: digest(tree.Branches[0]), lost: lost}, nil
 }
 
 // openDataKey asks no sops key service: only age with this identity is tried, so
@@ -87,10 +92,11 @@ func Skeleton(content []byte) (f *File, err error) {
 	code := domain.CodeInvalidFile
 	defer guard(&err, &code)
 
-	root, err := parse(content)
+	doc, err := parse(content)
 	if err != nil {
 		return nil, err
 	}
+	root := doc.Content[0]
 	if value(root, metadataKey) != nil {
 		return nil, domain.Refuse(domain.CodeInvalidFile)
 	}
@@ -98,10 +104,29 @@ func Skeleton(content []byte) (f *File, err error) {
 		return nil, domain.Refuse(domain.CodeRulesRefused)
 	}
 	branches, err := (&yamlstore.Store{}).LoadPlainFile(content)
-	if err != nil || len(branches) != 1 {
+	if err != nil || len(branches) != 1 || !sealable(branches[0]) {
 		return nil, domain.Refuse(domain.CodeInvalidFile)
 	}
-	return &File{tree: sops.Tree{Branches: branches}, plain: true}, nil
+	lost := max(0, sourceComments(content, doc)-treeComments(branches[0]))
+	return &File{tree: sops.Tree{Branches: branches}, plain: true, lost: lost}, nil
+}
+
+// sealable reports whether sops can encrypt the values of a plain tree and give
+// them back. It cannot take an integer above int64, and it turns an empty comment
+// in a list into an empty string item.
+func sealable(v any) bool {
+	switch v := v.(type) {
+	case sops.TreeBranch:
+		return !slices.ContainsFunc(v, func(item sops.TreeItem) bool { return !sealable(item.Value) })
+	case []any:
+		return !slices.ContainsFunc(v, func(item any) bool {
+			c, ok := item.(sops.Comment)
+			return ok && c.Value == "" || !sealable(item)
+		})
+	case nil, string, int, bool, float64, time.Time, sops.Comment:
+		return true
+	}
+	return false
 }
 
 // Decrypt decrypts the values and checks the MAC. Every failure is the same

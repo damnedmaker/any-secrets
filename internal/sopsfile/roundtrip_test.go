@@ -33,6 +33,11 @@ maps:
       port: 80
 noMap: {}
 noList: []
+quoted: "not # a comment"
+single: 'it''s # not one' # after a string
+block: |
+    # nor this
+    text
 # foot of the file
 `
 
@@ -42,16 +47,20 @@ func TestRoundTrip(t *testing.T) {
 		".first=string:text", ".nested.number=int:42", ".nested.ratio=float64:1.5", ".nested.on=bool:true",
 		".nested.day=time:2030-05-06T00:00:00Z", ".nested.none=string:", ".nested.null_value=<nil>:<nil>",
 		".list.0=string:one", ".list.1=string:two", ".maps.0.name=string:a", ".maps.0.port=int:80",
-		".noMap={}", ".noList=[]",
+		".noMap={}", ".noList=[]", ".quoted=string:not # a comment", ".single=string:it's # not one",
+		".block=string:# nor this\ntext\n",
 	}
 	comments := []string{
 		"# head of the file", "# on the line", ".nested# head in a map", ".nested# foot of the map",
 		".list# head in a list", ".list# on an item", ".list# foot of the list", ".maps.0# inside an item",
-		"# foot of the file",
+		"# foot of the file", "# after a string",
 	}
 	slices.Sort(comments)
 	check := func(t *testing.T, s Sealed, values []string) {
 		t.Helper()
+		if s.LostComments != 0 {
+			t.Errorf("%d comments reported lost", s.LostComments)
+		}
 		got, gotComments := k.read(t, s.Content)
 		want := slices.Clone(values)
 		slices.Sort(want)
@@ -98,6 +107,19 @@ func TestRoundTrip(t *testing.T) {
 		_, got := k.read(t, sealed.Content)
 		if want := []string{".deep.inner# after"}; !slices.Equal(got, want) {
 			t.Errorf("comments %q, want %q", got, want)
+		}
+	})
+
+	// Comments that sops does not write, or does not read, are counted.
+	t.Run("lost comments", func(t *testing.T) {
+		for plain, want := range map[string]int{
+			"a: {} # gone\n": 1,
+			"k0:\n  k0:\n    # kept\n# dropped\n    - {}\n": 1,
+		} {
+			sealed := k.skeleton(t, plain)
+			if sealed.LostComments != want {
+				t.Errorf("%q: %d comments lost, want %d", plain, sealed.LostComments, want)
+			}
 		}
 	})
 }
