@@ -150,13 +150,20 @@ func (s *Store) Tx(ctx context.Context, fn func(tx *Tx) error) error {
 	})
 }
 
-// Read runs fn in a read-only transaction.
+// Read runs fn in a read-only transaction whose statements all see one moment.
 func (s *Store) Read(ctx context.Context, fn func(tx *Tx) error) error {
 	return s.run(ctx, s.ro, true, fn)
 }
 
 func (s *Store) run(ctx context.Context, db *sql.DB, readOnly bool, fn func(tx *Tx) error) error {
-	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: readOnly})
+	opts := &sql.TxOptions{ReadOnly: readOnly}
+	// Postgres takes a new snapshot per statement at its default level. Writes
+	// keep that level: they must see what was committed while they waited for
+	// the advisory lock.
+	if readOnly && s.pg {
+		opts.Isolation = sql.LevelRepeatableRead
+	}
+	tx, err := db.BeginTx(ctx, opts)
 	if err != nil {
 		return err
 	}

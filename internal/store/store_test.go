@@ -253,3 +253,27 @@ func TestDeleteTakesTheValues(t *testing.T) {
 		checkValues(t, s)
 	})
 }
+
+// A secret and its values are read in two statements, which must agree.
+func TestReadSeesOneMoment(t *testing.T) {
+	eachDriver(t, func(t *testing.T, s *store.Store) {
+		seed(t, s)
+		version := func(tx *store.Tx) int {
+			got, err := tx.Secret(ctx, teamA, demo.Name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return got.Version
+		}
+		read(t, s, func(tx *store.Tx) (struct{}, error) {
+			before := version(tx)
+			next := demo
+			next.Version = before + 1
+			write(t, s, func(w *store.Tx) error { return w.UpdateSecret(ctx, teamA, next) })
+			if after := version(tx); after != before {
+				t.Errorf("version within one Read = %d, then %d", before, after)
+			}
+			return struct{}{}, nil
+		})
+	})
+}
