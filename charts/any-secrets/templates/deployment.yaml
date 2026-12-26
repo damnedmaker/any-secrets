@@ -1,0 +1,127 @@
+{{- include "any-secrets.validate" . -}}
+{{- $image := printf "%s:%s" .Values.image.repository (.Values.image.tag | default .Chart.AppVersion) -}}
+{{- $dictSecret := include "any-secrets.dictSecret" . -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "any-secrets.fullname" . }}
+  labels:
+    {{- include "any-secrets.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    {{- if include "any-secrets.usesSqlite" . }}
+    type: Recreate
+    {{- else }}
+    # A pod that does not start leaves the old one serving.
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    {{- end }}
+  selector:
+    matchLabels:
+      {{- include "any-secrets.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "any-secrets.selectorLabels" . | nindent 8 }}
+      annotations:
+        # No checksum of the dict: it would be an unsalted hash of the values.
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      {{- if and (eq .Values.database.driver "postgres") .Values.migrate.enabled }}
+      initContainers:
+        - name: migrate
+          image: {{ $image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [migrate, --config, /etc/any-secrets/config.yaml]
+          env:
+            {{- include "any-secrets.env" . | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/any-secrets/config.yaml
+              subPath: config.yaml
+              readOnly: true
+      {{- end }}
+      containers:
+        - name: any-secrets
+          image: {{ $image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: [serve, --config, /etc/any-secrets/config.yaml]
+          env:
+            {{- include "any-secrets.env" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: {{ .Values.probes.liveness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.liveness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.liveness.periodSeconds }}
+          readinessProbe:
+            httpGet:
+              path: {{ .Values.probes.readiness.path }}
+              port: http
+            initialDelaySeconds: {{ .Values.probes.readiness.initialDelaySeconds }}
+            periodSeconds: {{ .Values.probes.readiness.periodSeconds }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/any-secrets/config.yaml
+              subPath: config.yaml
+              readOnly: true
+            # Directories, never subPath: a subPath mount gets no updates.
+            - name: keys
+              mountPath: /etc/any-secrets/keys
+              readOnly: true
+            {{- if $dictSecret }}
+            - name: dict
+              mountPath: /etc/any-secrets/dict
+              readOnly: true
+            {{- end }}
+            - name: tmp
+              mountPath: /tmp
+            {{- if include "any-secrets.usesSqlite" . }}
+            - name: data
+              mountPath: /data
+            {{- end }}
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "any-secrets.fullname" . }}
+        - name: keys
+          secret:
+            secretName: {{ .Values.keys.secretName }}
+        {{- if $dictSecret }}
+        - name: dict
+          secret:
+            secretName: {{ $dictSecret }}
+        {{- end }}
+        - name: tmp
+          emptyDir: {}
+        {{- if include "any-secrets.usesSqlite" . }}
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "any-secrets.fullname" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        {{- end }}
