@@ -63,10 +63,10 @@ func Open(ctx context.Context, d config.Database) (*Store, error) {
 	}
 	path, params, err := sqliteURL(d.URL)
 	if err != nil {
-		return nil, fmt.Errorf("open sqlite %q: %w", d.URL, err)
+		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 	if path == "" || strings.Contains(path, ":memory:") || params.Get("mode") == "memory" {
-		return nil, fmt.Errorf("open sqlite %q: in-memory databases are not supported (the read and write pools would differ)", d.URL)
+		return nil, errors.New("open sqlite: in-memory databases are not supported (the read and write pools would differ)")
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
