@@ -1,0 +1,39 @@
+# The full shape with fake values. scripts/check-chart.sh looks for the marker:
+# it must show up in the tenant-secrets Secret and nowhere else.
+imagePullSecrets:
+  - name: regcred
+global:
+  imagePullSecrets:
+    - name: regcred
+config:
+  server:
+    public_url: https://secrets.example.test
+  auth:
+    oidc:
+      issuer: https://auth.example.test/realms/example
+      audience: any-secrets
+  sops:
+    pgp_public_keys:
+      - |
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+        (example)
+        -----END PGP PUBLIC KEY BLOCK-----
+  tenancy:
+    tenants:
+      - name: team-a
+        groups: [any-secrets-team-a]
+        age_recipient: age1example
+keys:
+  secretName: any-secrets-keys
+secretEnv:
+  databaseUrl:
+    secretName: any-secrets-db
+    key: uri
+tenantSecrets:
+  tenants:
+    team-a:
+      mail-relay:
+        description: Login of the example mail relay
+        keys:
+          username: example-user
+          password: dict-marker-not-a-real-password
