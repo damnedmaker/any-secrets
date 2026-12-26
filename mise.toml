@@ -1,0 +1,44 @@
+[tools]
+go = "1.27.5"
+golangci-lint = "2.15.0"
+gitleaks = "8.30.1"
+"go:github.com/google/go-licenses/v2" = "2.0.1"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
+
+[env]
+CGO_ENABLED = "0"
+
+[tasks.test]
+description = "Run all tests"
+run = "go test ./..."
+
+[tasks."test:race"]
+description = "Run all tests under the race detector (needs cgo and a C compiler)"
+env = { CGO_ENABLED = "1" }
+run = "go test -race -count=1 ./..."
+
+[tasks."test:postgres"]
+description = "Run the tests with Postgres (needs ANY_SECRETS_TEST_POSTGRES_URL)"
+# -p 1: the packages share one database and drop the public schema per test
+run = "go test -p 1 -count=1 ./internal/..."
+
+[tasks.lint]
+description = "Run golangci-lint"
+run = "golangci-lint run ./..."
+
+[tasks.fmt]
+description = "Format Go sources"
+run = "golangci-lint fmt ./..."
+
+[tasks.licenses]
+description = "Fail when a dependency has a license outside the allowlist"
+# github.com/segmentio/asm (through the MCP SDK) is MIT-0, which go-licenses does not detect.
+run = "go-licenses check ./... --ignore github.com/segmentio/asm --allowed_licenses=Apache-2.0,BSD-2-Clause,BSD-3-Clause,MIT,ISC,MPL-2.0"
+
+[tasks.vuln]
+description = "Fail on known vulnerabilities in reachable code"
+run = "govulncheck ./..."
+
+[tasks."check:hygiene"]
+description = "Check project hygiene: URL hosts and owner paths, no key material or secrets directory, actions pinned by SHA"
+run = "scripts/check-hygiene.sh"

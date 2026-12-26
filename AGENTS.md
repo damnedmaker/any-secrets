@@ -1,0 +1,43 @@
+# any-secrets agent instructions
+
+MCP server that puts stored secrets into SOPS files without showing them. Single Go binary, Linux.
+Read `MEMORY.md` (decisions, with dates and reasons) before working. `ROADMAP.md` is human-owned: do not edit it.
+
+This repository is public: no real tenant, host, person, fingerprint, age recipient or secret, also not in commits and pull request texts. Use `team-a`, `team-b`, `example.test` and `example.com`. Keys for tests are made while the test runs. No directory named `secrets`.
+
+## Layout
+
+- `cmd/any-secrets`: main; maps errors to exit codes (78 config, 1 runtime, 2 usage)
+- `internal/cli`: cobra commands (version, config)
+- `internal/config`: typed config, loader, validation
+- `internal/domain`: principal, refusal codes, name rules
+- `internal/migrations`: goose migrations for SQLite and Postgres
+- `internal/pins`: keeps the modules of later packages in `go.mod`
+- `internal/version`: build info injected via ldflags
+
+## Rules
+
+- No tool answer, error, log line or link holds a value, its hash or its length. No tool takes a plaintext value.
+- All sops calls live in `internal/sopsfile`.
+
+## Commands
+
+    mise install
+    mise run test
+    mise run test:race       # cgo on, needs a C compiler
+    mise run test:postgres   # needs ANY_SECRETS_TEST_POSTGRES_URL
+    mise run lint
+    mise run fmt
+    mise run licenses
+    mise run vuln
+    mise run check:hygiene
+
+Build with `CGO_ENABLED=0`.
+
+## Conventions
+
+- TDD; test observable behaviour only, one test per behaviour, table-driven variants. No tests of static config or wiring.
+- No em dashes, smart quotes, arrows or decorative Unicode. Plain hyphens and straight quotes.
+- Conventional commit titles. Update `CHANGELOG.md` under `## Unreleased` and `MEMORY.md` for non-obvious decisions.
+- Before each commit: `gitleaks git --pre-commit --staged --redact --no-banner`. Never skip hooks.
+- GitHub Actions are pinned by full commit SHA with a version comment.

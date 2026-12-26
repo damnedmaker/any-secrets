@@ -1,0 +1,28 @@
+# Example only. The age recipient and the PGP key are placeholders: put real
+# public keys here before running serve.
+database:
+  driver: sqlite
+  url: file:any-secrets.db
+auth:
+  oidc:
+    issuer: https://auth.example.test/realms/example
+    audience: any-secrets
+server:
+  listen: 127.0.0.1:8080
+  public_url: https://secrets.example.test
+sops:
+  pgp_public_keys:
+    - |
+      -----BEGIN PGP PUBLIC KEY BLOCK-----
+      (example)
+      -----END PGP PUBLIC KEY BLOCK-----
+tenancy:
+  tenants:
+    - name: team-a
+      groups: [any-secrets-team-a]
+      age_recipient: age1example
+keys:
+  dir: /etc/any-secrets/keys
+dict:
+  file: ""
+  every: 15s
