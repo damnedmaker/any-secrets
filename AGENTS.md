@@ -21,6 +21,7 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
 - `internal/audit`: the audit line
 - `internal/migrations`: goose migrations for SQLite and Postgres
 - `internal/version`: build info injected via ldflags
+- `docs/`: `how-it-works.md` and `reference`
 
 ## Rules
 

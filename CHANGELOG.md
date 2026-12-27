@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documentation: how it works and a reference under `docs/`.
+
 ## v0.1.0 - 2026-12-26
 
 First release: an MCP server that puts stored secrets into SOPS files without showing them.
