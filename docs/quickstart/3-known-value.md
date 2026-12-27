@@ -28,4 +28,4 @@ any-secrets-demo call try file_edit "{\"create\":true,\"content\":\"mail: {}\\n\
 
 The dict file holds the values in plain text, so keep it where only the server and the person can read it. Tools cannot change or delete its entries; removing an entry from the file deletes it.
 
-Stop the local server with `kill %1`.
+Next: [step 4, running it for real](4-run-for-real.md). Stop the local server with `kill %1`.

@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Documentation: how it works and a reference under `docs/`.
+- Documentation: a shorter README and a numbered path under `docs/`.
 - Documentation: a local quickstart (`tools/any-secrets-demo`, for trying out only).
 
 ## v0.1.0 - 2026-12-26
@@ -16,4 +17,4 @@ First release: an MCP server that puts stored secrets into SOPS files without sh
 - Values are sealed in the store, on SQLite or an external Postgres.
 - One audit log line per tool call and upload, without values.
 - Helm chart `oci://ghcr.io/szymonrychu/charts/any-secrets` and image `ghcr.io/szymonrychu/any-secrets` (linux amd64 and arm64).
-- Read "Limits" and "What it does not protect against" in README.md before use.
+- Read [the limits](docs/reference/limits.md) and [what it does not protect against](docs/how-it-works.md#what-it-does-not-protect-against) before use.
