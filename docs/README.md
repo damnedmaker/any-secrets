@@ -9,6 +9,13 @@ Read in this order. Each step adds one idea to the one before.
 3. [A value a person knows](quickstart/3-known-value.md)
 4. [Running it for real, with audit](quickstart/4-run-for-real.md)
 
+![Terminal: the password line of the file, encrypted](images/local-file.svg)
+
+```text
+$ grep 'password: ENC' try/app.yaml | cut -c1-44
+    password: ENC[AES256_GCM,data:F0nTtJVjf+
+```
+
 ## Further
 
 - [How it works](how-it-works.md)

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Docs: the docs index shows a picture.
+
 - Documentation: how it works and a reference under `docs/`.
 - Documentation: a shorter README and a numbered path under `docs/`.
 - Documentation: a local quickstart (`tools/any-secrets-demo`, for trying out only).
