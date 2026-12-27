@@ -24,3 +24,4 @@ Decisions and dead ends, newest last, one dated entry each.
 - 2026-12-26: a generated secret whose name the dict declares later stops the dict of all tenants, and the next start ("the dict has names of generated secrets"). Left as the spec says; the owner deletes the secret.
 - 2026-12-26: `http.Server.WriteTimeout` is 60 s: without it clients that do not read their answers keep all 8 places.
 - 2026-12-26: a JSON-RPC batch is refused (it ran all its calls in one of the 8 places), a tenant has at most 16 requests in the MCP handler and generates at most 500 secrets (a search answers with all of them).
+- 2026-12-27: the quickstart needs the helper `tools/any-secrets-demo` with its own test issuer: the server answers only callers with an OIDC token and has no command that edits a file.

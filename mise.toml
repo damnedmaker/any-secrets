@@ -43,10 +43,14 @@ description = "Fail on known vulnerabilities in reachable code"
 run = "govulncheck ./..."
 
 [tasks."check:hygiene"]
-description = "Check project hygiene: URL hosts and owner paths, no key material or secrets directory, actions pinned by SHA; links"
+description = "Check project hygiene: URL hosts and owner paths, no key material or secrets directory, actions pinned by SHA; links and the quickstart"
 run = """
 scripts/check-hygiene.sh
 scripts/check-links.sh
+bin=$(mktemp -d)
+trap 'rm -rf "$bin"' EXIT
+go build -o "$bin/" ./cmd/any-secrets ./tools/any-secrets-demo
+scripts/docs-quickstart.sh "$bin" docs/quickstart/1-*.md docs/quickstart/2-*.md docs/quickstart/3-*.md
 """
 
 [tasks."release:snapshot"]

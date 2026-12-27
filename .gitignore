@@ -1,5 +1,7 @@
 /dist/
 /any-secrets
+/bin/
+/try/
 *.test
 *.migrate-lock
 *.db

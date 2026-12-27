@@ -21,7 +21,8 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
 - `internal/audit`: the audit line
 - `internal/migrations`: goose migrations for SQLite and Postgres
 - `internal/version`: build info injected via ldflags
-- `docs/`: `how-it-works.md` and `reference`
+- `tools/any-secrets-demo`: quickstart helper (test keys, loopback issuer, one MCP call); never for a deployment
+- `docs/`: `quickstart`, `reference`, `how-it-works.md`; the `sh ci` blocks run in `check:hygiene`
 
 ## Rules
 
