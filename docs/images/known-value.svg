@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="590" height="124" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14">
+<rect width="100%" height="100%" rx="8" fill="#0a0f10"/>
+<text x="16" y="30" fill="#9ccfd6" xml:space="preserve">$ any-secrets-demo call try secret_search '{"query":"mail"}' |</text>
+<text x="16" y="50" fill="#9ccfd6" xml:space="preserve">  grep -E '"(name|origin|version)"'</text>
+<text x="16" y="70" fill="#dde7e9" xml:space="preserve">      "name": "mail-relay",</text>
+<text x="16" y="90" fill="#dde7e9" xml:space="preserve">      "origin": "helm",</text>
+<text x="16" y="110" fill="#dde7e9" xml:space="preserve">      "version": 1</text>
+</svg>

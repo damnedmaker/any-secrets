@@ -76,6 +76,19 @@ Every tool call and upload writes one `audit` line to the log, whatever `log.lev
 kubectl logs deployment/any-secrets | grep 'msg=audit'
 ```
 
+Two such lines, here from the local try of steps 1 to 3:
+
+![Terminal: two audit lines, with caller, tenant, secret, path and result](../images/audit.svg)
+
+```text
+$ grep 'msg=audit' try/server.log | head -2 |
+  sed -e 's/.*msg=audit //' -e 's/ link=/\n  link=/'
+tool=secret_generate by=demo sub=demo tenant=team-a secrets=[demo-database@1] paths=[]
+  link=false result=ok
+tool=file_edit by=demo sub=demo tenant=team-a secrets=[demo-database@1] paths="[[\"app\",\"password\"]]"
+  link=false result=ok
+```
+
 It names who, which tenant, which secrets and paths, and the result, never a value. Every encrypted line of a file changes with each edit, so this line, not the diff, says what changed. [Its fields](../how-it-works.md#audit). Keep the logs as long as you need the history: any-secrets stores none.
 
 ## Going back

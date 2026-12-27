@@ -29,8 +29,11 @@ grep 'password: ENC' try/app.yaml | cut -c1-44
 
 The server made the value: `secret_generate` answers with the name, the key names and the version, never the value. The file holds it encrypted:
 
+![Terminal: the password line of the file, encrypted](../images/local-file.svg)
+
 ```text
-    password: ENC[AES256_GCM,data:...
+$ grep 'password: ENC' try/app.yaml | cut -c1-44
+    password: ENC[AES256_GCM,data:F0nTtJVjf+
 ```
 
 The file is an ordinary [SOPS](../how-it-works.md#the-file) file. Before you use any of this, read [what it does not protect against](../how-it-works.md#what-it-does-not-protect-against).

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="464" height="64" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14">
+<rect width="100%" height="100%" rx="8" fill="#0a0f10"/>
+<text x="16" y="30" fill="#9ccfd6" xml:space="preserve">$ grep 'password: ENC' try/app.yaml | cut -c1-44</text>
+<text x="16" y="50" fill="#dde7e9" xml:space="preserve">    password: ENC[AES256_GCM,data:F0nTtJVjf+</text>
+</svg>

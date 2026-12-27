@@ -20,6 +20,16 @@ sleep 3
 any-secrets-demo call try secret_search '{"query":"mail"}'
 ```
 
+![Terminal: the search finds the dict entry, without a value](../images/known-value.svg)
+
+```text
+$ any-secrets-demo call try secret_search '{"query":"mail"}' |
+  grep -E '"(name|origin|version)"'
+      "name": "mail-relay",
+      "origin": "helm",
+      "version": 1
+```
+
 The search shows the entry with `"origin": "helm"` (the name of dict entries, whether Helm wrote the file or you did) and no value. It goes into a file like any other secret:
 
 ```sh ci

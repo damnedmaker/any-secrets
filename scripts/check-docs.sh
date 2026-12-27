@@ -85,6 +85,30 @@ for c in $commands; do
   grep -qE "any-secrets ([a-z]+ )?$c" docs/reference/configuration.md || bad "no reference entry for the command $c"
 done
 
+# Every picture under docs is written by scripts/screenshots.sh and is used.
+outputs=$(scripts/screenshots.sh --list)
+while read -r f; do
+  grep -qxF "$f" <<<"$outputs" || bad "$f is not written by scripts/screenshots.sh"
+done < <(find docs -type f -regextype posix-extended -iregex '.*\.(svg|png|jpe?g|gif|webp)')
+for f in $outputs; do
+  [ -f "$f" ] || bad "$f is missing, run mise run docs:screenshots"
+  grep -rqF "${f#docs/})" README.md docs --include='*.md' || bad "$f is not shown on any page"
+done
+
+# The text block under each picture says what the picture shows.
+for f in $outputs; do
+  [ -f "$f" ] || continue
+  drawn=$(sed -n 's/^<text [^>]*>\(.*\)<\/text>$/\1/p' "$f" | sed 's/&lt;/</g; s/&gt;/>/g; s/&amp;/\&/g')
+  while read -r md; do
+    shown=$(awk -v ref="${f#docs/})" '
+      /^!\[/ && index($0, ref) {want = 1; next}
+      want && $0 == "```text" {want = 0; on = 1; next}
+      on && $0 == "```" {exit}
+      on' "$md")
+    [ "$shown" = "$drawn" ] || bad "the text block under $f in $md differs from the picture, run mise run docs:screenshots"
+  done < <(grep -rlF "${f#docs/})" README.md docs --include='*.md' || true)
+done
+
 # Claims that nothing supports today.
 if grep -rniwE 'stable|production[- ]ready|secure by default' README.md docs >&2; then
   bad "unsupported claim in a README"

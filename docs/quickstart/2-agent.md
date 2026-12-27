@@ -25,9 +25,15 @@ sed -n 's/.*"command": "\(.*\)",*$/\1/p' try/link.json |
 grep 'secondPassword: ENC' try/app.yaml | cut -c1-50
 ```
 
+![Terminal: the answer of file_edit, a curl command with a one-time link](../images/agent.svg)
+
 ```text
-    password: ENC[AES256_GCM,data:...
-    secondPassword: ENC[AES256_GCM,data:...
+$ any-secrets-demo call try file_edit '{"edits":[{"op":"set","path":["app","secondPassword"],"secret":"demo-database","key":"password"}]}' |
+  sed 's#/files/[^ ]*#/files/...#'
+{
+  "command": "curl -sS --fail-with-body --data-binary @FILE https://secrets.example.test/files/... -o FILE.new && mv FILE.new FILE",
+  "expires_at": "2026-12-27T08:39:36Z"
+}
 ```
 
 The link works once, for 10 minutes. See [the file_edit reference](../reference/tools.md#file_edit).
