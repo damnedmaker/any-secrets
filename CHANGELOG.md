@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Documentation: how it works and a reference under `docs/`.
+- Documentation: a local quickstart (`tools/any-secrets-demo`, for trying out only).
 
 ## v0.1.0 - 2026-12-26
 
