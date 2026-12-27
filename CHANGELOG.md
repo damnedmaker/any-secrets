@@ -5,6 +5,7 @@
 - Documentation: how it works and a reference under `docs/`.
 - Documentation: a shorter README and a numbered path under `docs/`.
 - Documentation: a local quickstart (`tools/any-secrets-demo`, for trying out only).
+- Documentation: terminal pictures of the path, written by `mise run docs:screenshots`.
 
 ## v0.1.0 - 2026-12-26
 

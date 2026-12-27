@@ -40,6 +40,7 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
     mise run licenses
     mise run vuln
     mise run check:hygiene
+    mise run docs:screenshots   # pictures of docs/images
 
 Build with `CGO_ENABLED=0`.
 

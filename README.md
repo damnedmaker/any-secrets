@@ -44,8 +44,11 @@ any-secrets-demo call try file_edit '{"create":true,"content":"app:\n  name: dem
 grep 'password: ENC' try/app.yaml | cut -c1-44
 ```
 
+![Terminal: the password line of the file, encrypted](docs/images/local-file.svg)
+
 ```text
-    password: ENC[AES256_GCM,data:...
+$ grep 'password: ENC' try/app.yaml | cut -c1-44
+    password: ENC[AES256_GCM,data:F0nTtJVjf+
 ```
 
 What this does: [step 1](docs/quickstart/1-local-file.md). Then: [step 2, an agent does the same](docs/quickstart/2-agent.md).

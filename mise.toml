@@ -65,3 +65,12 @@ run = "scripts/smoke-image.sh"
 [tasks."check:chart"]
 description = "Check charts/any-secrets: one chart, helm lint and template, one Secret for the dict only, bad values refused"
 run = "scripts/check-chart.sh"
+
+[tasks."docs:screenshots"]
+description = "Write the terminal pictures of the docs (docs/images) from a throwaway local demo"
+run = """
+bin=$(mktemp -d)
+trap 'rm -rf "$bin"' EXIT
+go build -o "$bin/" ./cmd/any-secrets ./tools/any-secrets-demo
+scripts/screenshots.sh "$bin"
+"""
