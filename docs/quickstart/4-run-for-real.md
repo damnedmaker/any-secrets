@@ -1,0 +1,83 @@
+# Step 4: running it for real, with audit
+
+Builds on: [step 3](3-known-value.md)
+
+New here: a deployment of your own, in place of the local try.
+
+The commands of this page are not run in CI: they need a cluster, a login provider and your keys.
+
+You need:
+
+- A Kubernetes cluster and Helm.
+- An OIDC issuer (https) whose access tokens have the audience you configure, a claim `typ` with the value `Bearer` (Keycloak sets it; a token without it is refused) and a groups claim.
+- TLS in front of the service: the chart makes no Ingress, and `server.public_url` must be https.
+- A PostgreSQL database, or the chart's SQLite volume.
+- A PGP public key of the people or pipeline that must open the files too.
+
+## Keys
+
+The server reads `master.key` and one `age-<tenant>.key` per tenant, each holding only the key (the comment lines of `age-keygen` must go):
+
+```sh
+umask 077
+openssl rand -base64 32 >master.key
+age-keygen | grep AGE-SECRET-KEY >age-team-a.key
+age-keygen -y age-team-a.key    # the public age_recipient for the config
+kubectl create secret generic any-secrets-keys --from-file=master.key --from-file=age-team-a.key
+```
+
+Keep a copy of both somewhere safe: without the master key the stored secrets are lost.
+
+## Install
+
+`values.yaml`, with SQLite; see [every key](../reference/configuration.md):
+
+```yaml
+keys:
+  secretName: any-secrets-keys
+database:
+  driver: sqlite
+resources:
+  limits:
+    memory: 512Mi
+config:
+  server:
+    public_url: https://secrets.example.com
+  auth:
+    oidc:
+      issuer: https://auth.example.com/realms/example
+      audience: any-secrets
+  sops:
+    pgp_public_keys:
+      - |
+        -----BEGIN PGP PUBLIC KEY BLOCK-----
+        (your key)
+        -----END PGP PUBLIC KEY BLOCK-----
+  tenancy:
+    tenants:
+      - name: team-a
+        groups: [any-secrets-team-a]
+        age_recipient: age1example
+```
+
+```sh
+helm install any-secrets oci://ghcr.io/szymonrychu/charts/any-secrets --version 0.1.0 -f values.yaml
+```
+
+The chart sets no memory limit by itself; choose one for your load (512Mi above is a starting point, not a measurement). For Postgres set `database.driver: postgres` and `secretEnv.databaseUrl.secretName`. Dict entries go in `tenantSecrets.tenants` (in an encrypted values file) or in a Secret named by `tenantSecrets.existingSecret`.
+
+An agent connects to `https://secrets.example.com/mcp` with a token of your issuer.
+
+## Read the audit log
+
+Every tool call and upload writes one `audit` line to the log, whatever `log.level` says:
+
+```sh
+kubectl logs deployment/any-secrets | grep 'msg=audit'
+```
+
+It names who, which tenant, which secrets and paths, and the result, never a value. Every encrypted line of a file changes with each edit, so this line, not the diff, says what changed. [Its fields](../how-it-works.md#audit). Keep the logs as long as you need the history: any-secrets stores none.
+
+## Going back
+
+Remove the MCP server from the agents, then the release. The files stay ordinary SOPS files and keep working with the PGP keys alone. Generated secrets are lost with the database or the master key; values already written stay in their files.
