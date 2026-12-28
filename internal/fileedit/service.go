@@ -77,22 +77,22 @@ type Entry struct {
 
 // Service edits files.
 type Service struct {
-	store     *store.Store
-	vault     *vault.Vault
-	keys      map[domain.TenantID]sopsfile.Keys
-	publicURL string
-	audit     func(Entry)
-	now       func() time.Time
-	links     links
+	store    *store.Store
+	vault    *vault.Vault
+	keys     map[domain.TenantID]sopsfile.Keys
+	linksURL string
+	audit    func(Entry)
+	now      func() time.Time
+	links    links
 	// slots holds one entry for every file that is being worked on.
 	slots        chan struct{}
 	bodyDeadline time.Duration
 }
 
 // New makes the service; audit is called once for every call and upload.
-func New(st *store.Store, v *vault.Vault, keys map[domain.TenantID]sopsfile.Keys, publicURL string, audit func(Entry)) *Service {
+func New(st *store.Store, v *vault.Vault, keys map[domain.TenantID]sopsfile.Keys, linksURL string, audit func(Entry)) *Service {
 	return &Service{
-		store: st, vault: v, keys: keys, publicURL: strings.TrimRight(publicURL, "/"), audit: audit, now: time.Now,
+		store: st, vault: v, keys: keys, linksURL: strings.TrimRight(linksURL, "/"), audit: audit, now: time.Now,
 		slots: make(chan struct{}, maxAtOnce), bodyDeadline: bodyDeadline,
 	}
 }

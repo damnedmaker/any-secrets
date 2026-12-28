@@ -83,8 +83,10 @@ func (c Config) ValidateServe() error {
 	if c.Auth.OIDC.Audience == "" {
 		p.add("auth.oidc.audience: required to serve")
 	}
-	if u, err := url.Parse(c.Server.PublicURL); err != nil || u.Scheme != "https" || u.Host == "" {
-		p.add("server.public_url: required to serve, an https URL")
+	for _, s := range []struct{ path, url string }{{"server.public_url", c.Server.PublicURL}, {"server.links_url", c.Server.LinksURL}} {
+		if u, err := url.Parse(s.url); err != nil || u.Scheme != "https" || u.Host == "" {
+			p.add("%s: required to serve, an https URL", s.path)
+		}
 	}
 	seen := map[string]bool{}
 	for i, t := range c.Tenancy.Tenants {

@@ -8,6 +8,7 @@ global:
 config:
   server:
     public_url: https://secrets.example.test
+    links_url: https://links.example.test
   auth:
     oidc:
       issuer: https://auth.example.test/realms/example

@@ -95,15 +95,22 @@ func TestMCPHasItsOwnPathSuffixedResourceMetadata(t *testing.T) {
 	}
 }
 
-func TestServeShutsDownOnCancelAndFailsReadiness(t *testing.T) {
+// listen is a loopback listener on a free port.
+func listen(t *testing.T) net.Listener {
+	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
+	return ln
+}
+
+func TestServeShutsDownOnCancelAndFailsReadiness(t *testing.T) {
+	ln := listen(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	s := api.New(api.Options{})
-	go func() { done <- s.Serve(ctx, ln) }()
+	go func() { done <- s.Serve(ctx, ln, listen(t)) }()
 	if code, _, _ := do(t, "GET", "http://"+ln.Addr().String()+"/readyz", ""); code != 200 {
 		t.Fatalf("readyz = %d", code)
 	}
@@ -127,13 +134,10 @@ func TestServeShutsDownOnCancelAndFailsReadiness(t *testing.T) {
 // connection to it, which is closed before the server shuts down.
 func dialServer(t *testing.T, o api.Options) net.Conn {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
+	ln := listen(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- api.New(o).Serve(ctx, ln) }()
+	go func() { done <- api.New(o).Serve(ctx, ln, listen(t)) }()
 	t.Cleanup(func() {
 		cancel()
 		if err := <-done; err != nil {
@@ -193,5 +197,34 @@ func TestUnreadAnswerIsCutOff(t *testing.T) {
 	case <-ended:
 	case <-time.After(10 * time.Second):
 		t.Error("the handler is still writing")
+	}
+}
+
+func TestLinksAreServedApartFromTheRest(t *testing.T) {
+	answer := func(code int) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) })
+	}
+	s := api.New(api.Options{
+		Auth:     func(*http.Request) (domain.Principal, error) { return domain.Principal{}, nil },
+		Resource: api.NewProtectedResource("https://secrets.example.test", "https://auth.example.test"),
+		MCP:      answer(http.StatusAccepted),
+		Files:    answer(http.StatusCreated),
+	})
+	tools, links := httptest.NewServer(s.Handler()), httptest.NewServer(s.LinksHandler())
+	t.Cleanup(tools.Close)
+	t.Cleanup(links.Close)
+	if code, _, _ := do(t, "POST", links.URL+"/files/example-token", ""); code != http.StatusCreated {
+		t.Errorf("a link on the links server: %d", code)
+	}
+	if code, _, _ := do(t, "POST", tools.URL+"/files/example-token", ""); code != http.StatusNotFound {
+		t.Errorf("a link on the tools server: %d", code)
+	}
+	for _, path := range []string{
+		"/mcp", "/t/team-a/mcp", "/healthz", "/readyz", "/.well-known/oauth-protected-resource",
+		"/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource/t/team-a/mcp",
+	} {
+		if code, _, _ := do(t, "GET", links.URL+path, ""); code != http.StatusNotFound {
+			t.Errorf("%s on the links server: %d", path, code)
+		}
 	}
 }

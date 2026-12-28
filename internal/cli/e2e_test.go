@@ -40,7 +40,7 @@ import (
 )
 
 const (
-	publicURL = "https://secrets.example.test"
+	linksURL = "https://links.example.test"
 	// marker is plain text of a skeleton that must stay out of logs and errors.
 	marker = "skeleton-marker-team-a"
 )
@@ -120,8 +120,9 @@ func deploy(t *testing.T) *deployment {
 		"database": map[string]any{"driver": "sqlite", "url": d.db},
 		"log":      map[string]any{"level": "debug", "format": "json"},
 		"auth":     map[string]any{"oidc": map[string]any{"issuer": d.issuer.URL, "audience": authtest.Audience}},
-		"server":   map[string]any{"listen": "127.0.0.1:0", "public_url": publicURL},
-		"sops":     map[string]any{"pgp_public_keys": []string{pgp.String()}},
+		"server": map[string]any{"listen": "127.0.0.1:0", "public_url": "https://secrets.example.test",
+			"links_listen": "127.0.0.1:0", "links_url": linksURL},
+		"sops": map[string]any{"pgp_public_keys": []string{pgp.String()}},
 		"tenancy": map[string]any{"tenants": []map[string]any{
 			{"name": "team-a", "groups": []string{"any-secrets-team-a"}, "age_recipient": d.identities["team-a"].Recipient().String()},
 			{"name": "team-b", "groups": []string{"any-secrets-team-b"}, "age_recipient": d.identities["team-b"].Recipient().String()},
@@ -161,10 +162,11 @@ func serveCommand(ctx context.Context, d *deployment, log io.Writer) error {
 	return cmd.ExecuteContext(ctx)
 }
 
-var serving = regexp.MustCompile(`"msg":"serving","addr":"([^"]+)"`)
+var serving = regexp.MustCompile(`"msg":"serving","addr":"([^"]+)","links_addr":"([^"]+)"`)
 
-// start runs serve until the test ends and returns its base URL and log.
-func start(t *testing.T, d *deployment) (string, *logBuffer) {
+// start runs serve until the test ends and returns the base URLs of the tools and
+// of the links, and the log.
+func start(t *testing.T, d *deployment) (string, string, *logBuffer) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	log := &logBuffer{}
@@ -178,7 +180,7 @@ func start(t *testing.T, d *deployment) (string, *logBuffer) {
 	})
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
 		if m := serving.FindStringSubmatch(log.String()); m != nil {
-			return "http://" + m[1], log
+			return "http://" + m[1], "http://" + m[2], log
 		}
 		select {
 		case err := <-done:
@@ -188,7 +190,7 @@ func start(t *testing.T, d *deployment) (string, *logBuffer) {
 		}
 	}
 	t.Fatalf("serve did not listen:\n%s", log)
-	return "", nil
+	return "", "", nil
 }
 
 type bearer string
@@ -204,6 +206,8 @@ type run struct {
 	t    *testing.T
 	d    *deployment
 	base string
+	// links is the base URL of the upload links.
+	links string
 	// said holds every answer without its file and command fields.
 	said []string
 	// files holds every returned file, tokens every link token.
@@ -281,7 +285,7 @@ func (r *run) refused(s *mcp.ClientSession, want, tool string, args map[string]a
 
 func tokenOf(t *testing.T, command string) string {
 	t.Helper()
-	_, rest, ok := strings.Cut(command, " "+publicURL+"/files/")
+	_, rest, ok := strings.Cut(command, " "+linksURL+"/files/")
 	token, _, ok2 := strings.Cut(rest, " ")
 	if !ok || !ok2 {
 		t.Fatalf("no link in the command %q", command)
@@ -292,7 +296,7 @@ func tokenOf(t *testing.T, command string) string {
 // upload posts content to the link of token on the running server.
 func (r *run) upload(token, content string) (int, string) {
 	r.t.Helper()
-	res, err := http.Post(r.base+"/files/"+token, "application/yaml", strings.NewReader(content))
+	res, err := http.Post(r.links+"/files/"+token, "application/yaml", strings.NewReader(content))
 	must(r.t, err)
 	defer func() { _ = res.Body.Close() }()
 	body, err := io.ReadAll(res.Body)
@@ -353,8 +357,8 @@ func edits(e ...map[string]any) []map[string]any { return e }
 
 func TestNothingShowsAValue(t *testing.T) {
 	d := deploy(t)
-	base, log := start(t, d)
-	r := &run{t: t, d: d, base: base, values: map[string]bool{}}
+	base, links, log := start(t, d)
+	r := &run{t: t, d: d, base: base, links: links, values: map[string]bool{}}
 	for _, v := range dictValues {
 		r.values[v] = true
 	}

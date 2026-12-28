@@ -64,7 +64,7 @@ shot() {
 }
 
 # A server already there would take the calls in place of ours.
-for port in 7895 7896; do
+for port in 7894 7895 7896; do
   if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
     echo "screenshots: port $port is in use" >&2
     exit 1

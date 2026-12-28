@@ -42,7 +42,7 @@ Each edit has `op` (`set` or `remove`) and `path` (map keys as strings, list ind
 The answer is `content`, or without it `command` and `expires_at`:
 
 ```sh
-curl -sS --fail-with-body --data-binary @FILE https://secrets.example.test/files/EXAMPLE-TOKEN -o FILE.new && mv FILE.new FILE
+curl -sS --fail-with-body --data-binary @FILE https://links.example.test/files/EXAMPLE-TOKEN -o FILE.new && mv FILE.new FILE
 ```
 
 Replace `FILE` with the path of the file. Prefer this: long ciphertext copied by a model breaks. The link needs no login, works once and for 10 minutes, a failed upload included; a failure leaves the error code in `FILE.new`. Links are kept in memory, so a restart ends them.

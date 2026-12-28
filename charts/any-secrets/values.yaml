@@ -14,10 +14,12 @@ image:
 imagePullSecrets: []
 
 # The YAML config mounted at /etc/any-secrets/config.yaml. Never put secret
-# values here. The chart sets server.listen and dict.file itself.
+# values here. The chart sets server.listen, server.links_listen and dict.file
+# itself.
 # config:
 #   server:
 #     public_url: https://secrets.example.test
+#     links_url: https://links.example.test
 #   auth:
 #     oidc: {issuer: https://auth.example.test/realms/example, audience: any-secrets}
 #   sops:
@@ -74,6 +76,8 @@ persistence:
 
 service:
   port: 8080
+  # The upload links, and nothing else: route config.server.links_url here.
+  linksPort: 8081
 
 resources: {}
 

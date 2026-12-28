@@ -14,8 +14,10 @@ One YAML file, named by `--config` or `ANY_SECRETS_CONFIG` ([example](../../exam
 | `tenancy.tenants[].name` | at least one tenant | 1 to 64 of `a-z 0-9 - _` |
 | `tenancy.tenants[].groups` | required | token groups admitted to the tenant |
 | `tenancy.tenants[].age_recipient` | to serve | public X25519 age key, one per tenant |
-| `server.listen` | `127.0.0.1:8080` | listen address |
-| `server.public_url` | none, to serve | https URL, used in links and OAuth metadata |
+| `server.listen` | `127.0.0.1:8080` | listen address of MCP and health |
+| `server.public_url` | none, to serve | https URL, used in OAuth metadata |
+| `server.links_listen` | `127.0.0.1:8081` | listen address of the upload links, which serves nothing else |
+| `server.links_url` | none, to serve | https URL, used in upload links |
 | `sops.pgp_public_keys` | to serve, at least one | armored PGP public keys that can also open every file |
 | `keys.dir` | `/etc/any-secrets/keys` | holds `master.key` (base64 of 32 random bytes) and `age-<tenant>.key` (one `AGE-SECRET-KEY` line) |
 | `dict.file` | empty: no dict | file of declared secrets |
@@ -48,6 +50,8 @@ It must have the key `tenants`. Replace it atomically (write beside it and renam
 Flags: `--config`, `--log-level`, `--log-format`, `--database-url`, `-o text|json` (for `config validate` and `migrate`). Exit codes: 1 runtime, 2 usage, 78 configuration.
 
 ## HTTP paths
+
+Two listeners, with the same timeouts and limits. `/files/<token>` is served on `server.links_listen` only, every other path on `server.listen` only.
 
 | Path | What | Login |
 |---|---|---|

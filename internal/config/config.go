@@ -62,10 +62,12 @@ type Tenant struct {
 	AgeRecipient string   `koanf:"age_recipient" yaml:"age_recipient"` // Public age key the tenant's files are encrypted to.
 }
 
-// Server configures the HTTP listener.
+// Server configures the HTTP listeners.
 type Server struct {
-	Listen    string `koanf:"listen" yaml:"listen"`         // HTTP listen address.
-	PublicURL string `koanf:"public_url" yaml:"public_url"` // Externally visible base URL, used in OAuth metadata and links.
+	Listen      string `koanf:"listen" yaml:"listen"`             // HTTP listen address of MCP and health.
+	PublicURL   string `koanf:"public_url" yaml:"public_url"`     // Externally visible base URL, used in OAuth metadata.
+	LinksListen string `koanf:"links_listen" yaml:"links_listen"` // HTTP listen address of the upload links, and nothing else.
+	LinksURL    string `koanf:"links_url" yaml:"links_url"`       // Externally visible base URL of the upload links.
 }
 
 // SOPS configures who else can open the files.
@@ -90,7 +92,7 @@ func Default() Config {
 		Database: Database{Driver: "sqlite"},
 		Log:      Log{Level: "info", Format: "text"},
 		Auth:     Auth{Claims: Claims{Groups: "groups"}},
-		Server:   Server{Listen: "127.0.0.1:8080"},
+		Server:   Server{Listen: "127.0.0.1:8080", LinksListen: "127.0.0.1:8081"},
 		Keys:     Keys{Dir: "/etc/any-secrets/keys"},
 		Dict:     Dict{Every: 15 * time.Second},
 	}
