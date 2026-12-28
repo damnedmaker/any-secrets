@@ -127,3 +127,24 @@ func TestUpDownUpKeepsRows(t *testing.T) {
 		}
 	})
 }
+
+func TestFailedPostgresDownHidesRowValues(t *testing.T) {
+	const value = "placeholder-row-value"
+	ctx := context.Background()
+	db := openPostgres(t)
+	fsys := fstest.MapFS{
+		"00001_init.sql": {Data: []byte("-- +goose Up\nCREATE TABLE t (col TEXT);\n")},
+		"00002_fixture.sql": {Data: []byte("-- +goose Up\nSELECT 1;\n" +
+			"-- +goose Down\nALTER TABLE t ALTER COLUMN col TYPE integer USING col::integer;\n")},
+	}
+	if _, err := migrations.UpFS(ctx, db, migrations.Postgres, fsys); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO t (col) VALUES ('" + value + "')"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := migrations.DownFS(ctx, db, migrations.Postgres, fsys, migrations.Floor)
+	if err == nil || strings.Contains(err.Error(), value) || !strings.Contains(err.Error(), "SQLSTATE 22P02") {
+		t.Errorf("down error = %v", err)
+	}
+}

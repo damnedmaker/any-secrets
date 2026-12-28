@@ -1,6 +1,32 @@
 package migrations
 
-import "testing"
+import (
+	"fmt"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/pressly/goose/v3"
+)
+
+func TestRedactKeepsOnlySQLStateAndMigration(t *testing.T) {
+	const value = "placeholder-row-value"
+	pe := &pgconn.PgError{Code: "22P02", Message: value, Detail: value, Where: value, Hint: value}
+	partial := &goose.PartialError{
+		Failed: &goose.MigrationResult{Source: &goose.Source{Path: "00002_x.sql", Version: 2}},
+		Err:    fmt.Errorf("run: %w", pe),
+	}
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{partial, "00002_x.sql: SQLSTATE 22P02"},
+		{fmt.Errorf("lock: %w", pe), "SQLSTATE 22P02"},
+	} {
+		if got := redact(tc.err).Error(); got != tc.want {
+			t.Errorf("redact = %q, want %q", got, tc.want)
+		}
+	}
+}
 
 func TestUriPath(t *testing.T) {
 	tests := []struct{ name, path, volume, want string }{

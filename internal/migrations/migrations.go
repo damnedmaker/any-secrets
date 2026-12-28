@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/pressly/goose/v3"
 	"github.com/pressly/goose/v3/lock"
 	"modernc.org/sqlite"
@@ -302,13 +303,28 @@ func apply(ctx context.Context, db *sql.DB, driver Driver, fsys fs.FS, move func
 		return 0, fmt.Errorf("goose provider: %w", err)
 	}
 	if err := move(p); err != nil {
-		return 0, fmt.Errorf("migrate: %w", err)
+		return 0, fmt.Errorf("migrate: %w", redact(err))
 	}
 	v, err := p.GetDBVersion(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("read version: %w", err)
 	}
 	return v, nil
+}
+
+// redact reduces a Postgres error to its SQLSTATE and the failed migration:
+// the server's texts can quote rows, and goose repeats them in its own, so the
+// original is neither wrapped nor formatted.
+func redact(err error) error {
+	var pe *pgconn.PgError
+	if !errors.As(err, &pe) {
+		return err
+	}
+	var partial *goose.PartialError
+	if errors.As(err, &partial) {
+		return fmt.Errorf("%s: SQLSTATE %s", filepath.Base(partial.Failed.Source.Path), pe.Code)
+	}
+	return fmt.Errorf("SQLSTATE %s", pe.Code)
 }
 
 // Latest returns the newest migration version this binary embeds for driver.
