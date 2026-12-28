@@ -45,9 +45,10 @@ It must have the key `tenants`. Replace it atomically (write beside it and renam
 | `any-secrets config validate` | load and check the config (not what only `serve` needs); exit 78 when invalid |
 | `any-secrets config show` | print the effective config, the database URL redacted |
 | `any-secrets migrate` | apply database migrations and exit |
+| `any-secrets migrate down <version>` | revert the migrations after `<version>` and exit, see [going back](../guides/migration.md#go-back-to-an-older-version) |
 | `any-secrets version` | build information |
 
-Flags: `--config`, `--log-level`, `--log-format`, `--database-url`, `-o text|json` (for `config validate` and `migrate`). Exit codes: 1 runtime, 2 usage, 78 configuration.
+Flags: `--config`, `--log-level`, `--log-format`, `--database-url`, `-o text|json` (for `config validate`, `migrate` and `migrate down`). Exit codes: 1 runtime, 2 usage, 78 configuration.
 
 ## HTTP paths
 
