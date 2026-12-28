@@ -1,6 +1,6 @@
-// Package api is the HTTP front end: the MCP and file upload mounts behind
-// their logins, health and readiness, and the server lifecycle. It depends on
-// domain only.
+// Package api is the HTTP front end: the MCP mounts behind their login with
+// health and readiness, the file upload mount on a listener of its own, and
+// the server lifecycle. It depends on domain only.
 package api
 
 import (
@@ -52,7 +52,8 @@ type Options struct {
 	// reads the caller with PrincipalFrom.
 	MCP http.Handler
 	// Files, when set, is mounted at "POST /files/{token}" without Auth: the
-	// link is the login. Such a path must never reach a log line.
+	// link is the login. Such a path must never reach a log line. It is the only
+	// route of LinksHandler and is not part of Handler.
 	Files http.Handler
 	// Ready, when set, is the readiness probe of the store.
 	Ready func(ctx context.Context) error
@@ -116,6 +117,7 @@ func (p *ProtectedResource) ForPath(path string) *ProtectedResource {
 type Server struct {
 	o        Options
 	mux      *http.ServeMux
+	links    *http.ServeMux
 	draining atomic.Bool
 }
 
@@ -130,7 +132,7 @@ func New(o Options) *Server {
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
-	s := &Server{o: o, mux: http.NewServeMux()}
+	s := &Server{o: o, mux: http.NewServeMux(), links: http.NewServeMux()}
 	s.mux.HandleFunc("GET /healthz", s.healthz)
 	s.mux.HandleFunc("GET /readyz", s.readyz)
 	if o.Resource != nil {
@@ -148,7 +150,7 @@ func New(o Options) *Server {
 		s.mountTenantMCP()
 	}
 	if o.Files != nil {
-		s.mux.Handle("POST /files/{token}", o.Files)
+		s.links.Handle("POST /files/{token}", o.Files)
 	}
 	return s
 }
@@ -214,8 +216,12 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-// Handler is the root handler.
+// Handler is the root handler of everything but the upload links.
 func (s *Server) Handler() http.Handler { return s.mux }
+
+// LinksHandler serves the upload links and nothing else: its address may be
+// open to anyone.
+func (s *Server) LinksHandler() http.Handler { return s.links }
 
 type status struct {
 	Status string `json:"status"`
@@ -240,24 +246,37 @@ func (s *Server) readyz(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, status{"ready"})
 }
 
-// Serve serves on ln until ctx is done, then fails readiness and shuts down
-// gracefully: in-flight requests get grace to finish. It returns nil after a
-// clean shutdown.
-func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
-	srv := &http.Server{Handler: s.mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: s.o.ReadTimeout, WriteTimeout: s.o.WriteTimeout}
-	done := make(chan error, 1)
+// Serve serves Handler on ln and LinksHandler on links, with the same limits,
+// until ctx is done or one of them fails. It then fails readiness and shuts both
+// down gracefully: in-flight requests get grace to finish. It returns nil after
+// a clean shutdown.
+func (s *Server) Serve(ctx context.Context, ln, links net.Listener) error {
+	srv, lsrv := s.server(s.mux), s.server(s.links)
+	done := make(chan error, 2)
 	go func() { done <- srv.Serve(ln) }()
+	go func() { done <- lsrv.Serve(links) }()
+	var err error
+	running := 2
 	select {
-	case err := <-done:
-		return err
+	case err = <-done:
+		running--
 	case <-ctx.Done():
 	}
 	s.draining.Store(true)
 	sctx, cancel := context.WithTimeout(context.Background(), grace)
 	defer cancel()
-	err := srv.Shutdown(sctx)
-	if serr := <-done; !errors.Is(serr, http.ErrServerClosed) && err == nil {
-		err = serr
+	// At once, so that neither takes new requests while the other drains.
+	lerr := make(chan error, 1)
+	go func() { lerr <- lsrv.Shutdown(sctx) }()
+	err = errors.Join(err, srv.Shutdown(sctx), <-lerr)
+	for range running {
+		if serr := <-done; !errors.Is(serr, http.ErrServerClosed) {
+			err = errors.Join(err, serr)
+		}
 	}
 	return err
+}
+
+func (s *Server) server(h http.Handler) *http.Server {
+	return &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: s.o.ReadTimeout, WriteTimeout: s.o.WriteTimeout}
 }

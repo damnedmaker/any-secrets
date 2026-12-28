@@ -64,6 +64,8 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            - name: links
+              containerPort: 8081
           livenessProbe:
             httpGet:
               path: {{ .Values.probes.liveness.path }}

@@ -9,5 +9,8 @@ spec:
     - name: http
       port: {{ .Values.service.port }}
       targetPort: http
+    - name: links
+      port: {{ .Values.service.linksPort }}
+      targetPort: links
   selector:
     {{- include "any-secrets.selectorLabels" . | nindent 4 }}

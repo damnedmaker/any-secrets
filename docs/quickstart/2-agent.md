@@ -12,16 +12,16 @@ claude mcp add --transport http any-secrets http://127.0.0.1:7895/mcp --header "
 
 This command is not run in CI: it needs Claude Code.
 
-The test token lasts one hour. Then ask it: "Put the key password of demo-database into try/app.yaml at app.secondPassword. In the upload command, replace https://secrets.example.test with http://127.0.0.1:7895."
+The test token lasts one hour. Then ask it: "Put the key password of demo-database into try/app.yaml at app.secondPassword. In the upload command, replace https://links.example.test with http://127.0.0.1:7894."
 
-The agent calls `file_edit` without `content` and gets back a `curl` command that uploads the file and writes the answer over it. One thing differs from a deployment: links are built from `server.public_url`, which must be https, and this local try has no TLS, hence the last sentence of the request. The link keeps long ciphertext out of the model.
+The agent calls `file_edit` without `content` and gets back a `curl` command that uploads the file and writes the answer over it. One thing differs from a deployment: links are built from `server.links_url`, which must be https, and this local try has no TLS, hence the last sentence of the request. The link keeps long ciphertext out of the model.
 
 The same without an agent:
 
 ```sh ci
 any-secrets-demo call try file_edit '{"edits":[{"op":"set","path":["app","secondPassword"],"secret":"demo-database","key":"password"}]}' >try/link.json
 sed -n 's/.*"command": "\(.*\)",*$/\1/p' try/link.json |
-  sed -e 's#https://secrets.example.test#http://127.0.0.1:7895#' -e 's#FILE#try/app.yaml#g' | bash
+  sed -e 's#https://links.example.test#http://127.0.0.1:7894#' -e 's#FILE#try/app.yaml#g' | bash
 grep 'secondPassword: ENC' try/app.yaml | cut -c1-50
 ```
 
@@ -31,7 +31,7 @@ grep 'secondPassword: ENC' try/app.yaml | cut -c1-50
 $ any-secrets-demo call try file_edit '{"edits":[{"op":"set","path":["app","secondPassword"],"secret":"demo-database","key":"password"}]}' |
   sed 's#/files/[^ ]*#/files/...#'
 {
-  "command": "curl -sS --fail-with-body --data-binary @FILE https://secrets.example.test/files/... -o FILE.new && mv FILE.new FILE",
+  "command": "curl -sS --fail-with-body --data-binary @FILE https://links.example.test/files/... -o FILE.new && mv FILE.new FILE",
   "expires_at": "2026-12-27T08:39:36Z"
 }
 ```

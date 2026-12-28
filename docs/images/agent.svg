@@ -3,7 +3,7 @@
 <text x="16" y="30" fill="#9ccfd6" xml:space="preserve">$ any-secrets-demo call try file_edit '{"edits":[{"op":"set","path":["app","secondPassword"],"secret":"demo-database","key":"password"}]}' |</text>
 <text x="16" y="50" fill="#9ccfd6" xml:space="preserve">  sed 's#/files/[^ ]*#/files/...#'</text>
 <text x="16" y="70" fill="#dde7e9" xml:space="preserve">{</text>
-<text x="16" y="90" fill="#dde7e9" xml:space="preserve">  "command": "curl -sS --fail-with-body --data-binary @FILE https://secrets.example.test/files/... -o FILE.new &amp;&amp; mv FILE.new FILE",</text>
+<text x="16" y="90" fill="#dde7e9" xml:space="preserve">  "command": "curl -sS --fail-with-body --data-binary @FILE https://links.example.test/files/... -o FILE.new &amp;&amp; mv FILE.new FILE",</text>
 <text x="16" y="110" fill="#dde7e9" xml:space="preserve">  "expires_at": "2026-12-27T08:39:36Z"</text>
 <text x="16" y="130" fill="#dde7e9" xml:space="preserve">}</text>
 </svg>

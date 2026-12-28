@@ -6,6 +6,6 @@ FROM ${DISTROLESS}
 ARG TARGETPLATFORM
 COPY ${TARGETPLATFORM}/any-secrets /any-secrets
 USER nonroot
-EXPOSE 8080
+EXPOSE 8080 8081
 ENTRYPOINT ["/any-secrets"]
 CMD ["serve"]

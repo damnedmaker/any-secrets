@@ -35,6 +35,7 @@ import (
 const (
 	issuerAddr = "127.0.0.1:7896"
 	serverAddr = "127.0.0.1:7895"
+	linksAddr  = "127.0.0.1:7894"
 )
 
 const usage = "usage: any-secrets-demo init DIR | serve DIR | call DIR TOOL JSON [FILE]"
@@ -100,8 +101,9 @@ func initDir(dir string) error {
 	config, err := json.MarshalIndent(map[string]any{
 		"database": map[string]any{"url": "file:" + filepath.Join(dir, "any-secrets.db")},
 		"auth":     map[string]any{"oidc": map[string]any{"issuer": "http://" + issuerAddr, "audience": "any-secrets"}},
-		"server":   map[string]any{"listen": serverAddr, "public_url": "https://secrets.example.test"},
-		"sops":     map[string]any{"pgp_public_keys": []string{public.String()}},
+		"server": map[string]any{"listen": serverAddr, "public_url": "https://secrets.example.test",
+			"links_listen": linksAddr, "links_url": "https://links.example.test"},
+		"sops": map[string]any{"pgp_public_keys": []string{public.String()}},
 		"tenancy": map[string]any{"tenants": []map[string]any{
 			{"name": "team-a", "groups": []string{"any-secrets-team-a"}, "age_recipient": id.Recipient().String()},
 		}},

@@ -2,6 +2,7 @@
 {{- /* set, not mergeOverwrite: an empty dict.file must win over the user's value */ -}}
 {{- $server := default (dict) $config.server -}}
 {{- $_ := set $server "listen" "0.0.0.0:8080" -}}
+{{- $_ := set $server "links_listen" "0.0.0.0:8081" -}}
 {{- $_ := set $config "server" $server -}}
 {{- $dict := default (dict) $config.dict -}}
 {{- $_ := set $dict "file" (ternary "/etc/any-secrets/dict/tenants.yaml" "" (ne (include "any-secrets.dictSecret" .) "")) -}}

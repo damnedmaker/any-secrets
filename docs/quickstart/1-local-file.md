@@ -4,7 +4,7 @@ Builds on: nothing
 
 New here: a secret is stored under a name, and a file gets its value without anyone seeing it.
 
-You need Linux, Go (the version in [go.mod](../../go.mod)), a clone of this repository and the free loopback ports 7895 and 7896. No cluster, no login provider and no real key.
+You need Linux, Go (the version in [go.mod](../../go.mod)), a clone of this repository and the free loopback ports 7894, 7895 and 7896. No cluster, no login provider and no real key.
 
 Install: build the server and the quickstart helper, from the root of the clone:
 

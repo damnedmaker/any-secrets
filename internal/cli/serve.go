@@ -78,7 +78,7 @@ func serve(ctx context.Context, cmd *cobra.Command, cfg *config.Config) (err err
 	if err != nil {
 		return err
 	}
-	files := fileedit.New(st, v, keys, cfg.Server.PublicURL, record)
+	files := fileedit.New(st, v, keys, cfg.Server.LinksURL, record)
 	srv := api.New(api.Options{
 		Auth:     login.Authenticate,
 		Resource: api.NewProtectedResource(cfg.Server.PublicURL, cfg.Auth.OIDC.Issuer),
@@ -93,6 +93,10 @@ func serve(ctx context.Context, cmd *cobra.Command, cfg *config.Config) (err err
 	if err != nil {
 		return err
 	}
+	links, err := net.Listen("tcp", cfg.Server.LinksListen)
+	if err != nil {
+		return errors.Join(err, ln.Close())
+	}
 	fctx, stop := context.WithCancel(ctx)
 	followed := make(chan struct{})
 	// The store is closed only after the last sync.
@@ -102,8 +106,8 @@ func serve(ctx context.Context, cmd *cobra.Command, cfg *config.Config) (err err
 		defer close(followed)
 		v.Follow(fctx, cfg.Dict.File, cfg.Dict.Every, log)
 	}()
-	log.Info("serving", "addr", ln.Addr().String())
-	return srv.Serve(ctx, ln)
+	log.Info("serving", "addr", ln.Addr().String(), "links_addr", links.Addr().String())
+	return srv.Serve(ctx, ln, links)
 }
 
 // readKeys reads the master key and the keys of every tenant. An age key must be

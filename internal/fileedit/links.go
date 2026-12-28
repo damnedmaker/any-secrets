@@ -131,7 +131,7 @@ func (s *Service) Link(ctx context.Context, p domain.Principal, r Request) (comm
 	now := s.now()
 	expires = now.Add(linkTTL)
 	s.links.add(&link{id: sha256.Sum256([]byte(token)), p: p, r: r, expires: expires}, now)
-	command = "curl -sS --fail-with-body --data-binary @FILE " + s.publicURL + "/files/" + token + " -o FILE.new && mv FILE.new FILE"
+	command = "curl -sS --fail-with-body --data-binary @FILE " + s.linksURL + "/files/" + token + " -o FILE.new && mv FILE.new FILE"
 	return command, expires, used, nil
 }
 

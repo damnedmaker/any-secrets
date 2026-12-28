@@ -10,6 +10,8 @@ auth:
 server:
   listen: 127.0.0.1:8080
   public_url: https://secrets.example.test
+  links_listen: 127.0.0.1:8081
+  links_url: https://links.example.test
 sops:
   pgp_public_keys:
     - |

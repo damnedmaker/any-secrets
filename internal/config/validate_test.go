@@ -84,6 +84,7 @@ func TestValidateServe(t *testing.T) {
 		c := config.Default()
 		c.Auth.OIDC = config.OIDC{Issuer: "https://idp.example.com", Audience: "any-secrets"}
 		c.Server.PublicURL = "https://secrets.example.test"
+		c.Server.LinksURL = "https://links.example.test"
 		c.SOPS.PGPPublicKeys = []string{"armored key, parsed where it is used"}
 		c.Tenancy.Tenants = []config.Tenant{
 			{Name: "team-a", Groups: []string{"a"}, AgeRecipient: ageRecipient(t)},
@@ -98,6 +99,7 @@ func TestValidateServe(t *testing.T) {
 	}{
 		{"no audience", func(c *config.Config) { c.Auth.OIDC.Audience = "" }, "auth.oidc.audience"},
 		{"http public url", func(c *config.Config) { c.Server.PublicURL = "http://secrets.example.test" }, "server.public_url"},
+		{"no links url", func(c *config.Config) { c.Server.LinksURL = "" }, "server.links_url"},
 		{"same age recipient twice", func(c *config.Config) { c.Tenancy.Tenants[1].AgeRecipient = c.Tenancy.Tenants[0].AgeRecipient }, "tenancy.tenants[1].age_recipient"},
 		{"age plugin recipient", func(c *config.Config) {
 			c.Tenancy.Tenants[0].AgeRecipient = plugin.EncodeRecipient("name", []byte("data"))

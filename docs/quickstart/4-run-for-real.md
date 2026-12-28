@@ -10,7 +10,7 @@ You need:
 
 - A Kubernetes cluster and Helm.
 - An OIDC issuer (https) whose access tokens have the audience you configure, a claim `typ` with the value `Bearer` (Keycloak sets it; a token without it is refused) and a groups claim.
-- TLS in front of the service: the chart makes no Ingress, and `server.public_url` must be https.
+- TLS in front of the service: the chart makes no Ingress, and `server.public_url` and `server.links_url` must be https. Route the first to the Service port `http` (MCP) and the second to the port `links` (`service.linksPort`), which serves only the upload links and so can be open to whoever uploads.
 - A PostgreSQL database, or the chart's SQLite volume.
 - A PGP public key of the people or pipeline that must open the files too.
 
@@ -43,6 +43,7 @@ resources:
 config:
   server:
     public_url: https://secrets.example.com
+    links_url: https://links.example.com
   auth:
     oidc:
       issuer: https://auth.example.com/realms/example
