@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Docs: a migration guide for upgrades and for moving a local database to a shared deployment.
 - Docs: the docs index shows a picture.
 
 - Documentation: how it works and a reference under `docs/`.
