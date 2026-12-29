@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.2.0 - 2026-12-29
 
 - CI: a change that adds or edits a migration is tested as an upgrade from the previous release and back (`mise run test:upgrade`).
 - `any-secrets migrate down <version>` takes the database down to a schema version. Every migration after 1 carries a Down section; schema 1 is forward-only.
