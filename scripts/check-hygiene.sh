@@ -13,7 +13,7 @@ bad() { echo "hygiene: $*" >&2; fail=1; }
 # owner paths this project uses; Go module paths in .go, go.mod and go.sum are
 # covered by the licenses job.
 public='www\.apache\.org|www\.w3\.org'
-allowed_paths='github\.com/(szymonrychu/(any-secrets|any-rag|any-sdd|any-skills|any-agents-session-operator|any-agents-matrix-connector)|getsops/sops|gitleaks/gitleaks|google/go-licenses|segmentio/asm)|ghcr\.io/szymonrychu/(any-secrets|charts)|ghcr\.io/dexidp/dex|docker\.io/example/|gcr\.io/distroless/'
+allowed_paths='github\.com/(damnedmaker/any-secrets|szymonrychu/(any-secrets|any-rag|any-sdd|any-skills|any-agents-session-operator|any-agents-matrix-connector)|getsops/sops|gitleaks/gitleaks|google/go-licenses|segmentio/asm)|ghcr\.io/szymonrychu/(any-secrets|charts)|ghcr\.io/damnedmaker/(any-secrets|charts)|ghcr\.io/dexidp/dex|docker\.io/example/|gcr\.io/distroless/'
 scan() { git ls-files -z -- . ':!*_test.go' "$@" | xargs -0 grep -IhoE "$pat" | sort -u; }
 host_of() { sed -E 's#^https?://##; s#[/?\#].*##; s#.*@##; s#[^A-Za-z0-9.-].*##'; }
 pat='https?://[^][[:space:]"'"'"'<>()`]+'

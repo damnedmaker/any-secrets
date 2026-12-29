@@ -48,7 +48,7 @@ dockers_v2:
     dockerfile: Dockerfile
     platforms: [linux/amd64, linux/arm64]
     images:
-      - ghcr.io/szymonrychu/any-secrets
+      - ghcr.io/damnedmaker/any-secrets
     tags:
       - "{{ .Version }}"
       # The floating tags only move forward: TAG_MINOR / TAG_LATEST are set by
@@ -58,13 +58,13 @@ dockers_v2:
     # BuildKit SBOM attestation attached to the pushed image (not loadable locally).
     sbom: true
     labels:
-      org.opencontainers.image.source: "https://github.com/szymonrychu/any-secrets"
+      org.opencontainers.image.source: "https://github.com/damnedmaker/any-secrets"
       org.opencontainers.image.licenses: Apache-2.0
       org.opencontainers.image.revision: "{{ .FullCommit }}"
       org.opencontainers.image.version: "{{ .Version }}"
 
 release:
   github:
-    owner: szymonrychu
+    owner: damnedmaker
     name: any-secrets
   prerelease: auto
