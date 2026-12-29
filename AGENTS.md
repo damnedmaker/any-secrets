@@ -22,6 +22,7 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
 - `internal/migrations`: goose migrations for SQLite and Postgres
 - `internal/version`: build info injected via ldflags
 - `tools/any-secrets-demo`: quickstart helper (test keys, loopback issuer, one MCP call); never for a deployment
+- `tools/any-secrets-same`: says by its exit code whether two SOPS files hold the same values, for `test:upgrade`
 - `docs/`: `README.md` is the numbered path; `quickstart`, `guides`, `reference`, `how-it-works.md`; the `sh ci` blocks run in `check:hygiene`
 
 ## Rules
@@ -35,6 +36,7 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
     mise run test
     mise run test:race       # cgo on, needs a C compiler
     mise run test:postgres   # needs ANY_SECRETS_TEST_POSTGRES_URL
+    mise run test:upgrade    # previous release tag -> this tree -> previous release, when a migration was added or changed
     mise run lint
     mise run fmt
     mise run licenses

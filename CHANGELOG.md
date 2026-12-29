@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- CI: a change that adds or edits a migration is tested as an upgrade from the previous release and back (`mise run test:upgrade`).
 - `any-secrets migrate down <version>` takes the database down to a schema version. Every migration after 1 carries a Down section; schema 1 is forward-only.
 - Breaking: upload links are served on a listener of their own (`server.links_listen`, chart `service.linksPort`, 8081) and are gone from the main one. `server.links_url` is required to serve and is the address in the link: route it to the new port.
 - Docs: a migration guide for upgrades and for moving a local database to a shared deployment.
