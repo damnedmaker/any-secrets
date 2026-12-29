@@ -108,7 +108,7 @@ jobs:
       - name: Container smoke test
         run: |
           version=$(jq -r .version dist/metadata.json)
-          mise run smoke:image "ghcr.io/szymonrychu/any-secrets:${version}-amd64"
+          mise run smoke:image "ghcr.io/damnedmaker/any-secrets:${version}-amd64"
 
   hygiene:
     runs-on: ubuntu-latest

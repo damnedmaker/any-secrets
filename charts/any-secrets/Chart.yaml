@@ -4,9 +4,9 @@ description: "MCP server that puts stored secrets into SOPS files without showin
 type: application
 version: 0.1.0
 appVersion: "0.1.0"
-home: https://github.com/szymonrychu/any-secrets
+home: https://github.com/damnedmaker/any-secrets
 sources:
-  - https://github.com/szymonrychu/any-secrets
+  - https://github.com/damnedmaker/any-secrets
 license: Apache-2.0
 annotations:
-  org.opencontainers.image.source: https://github.com/szymonrychu/any-secrets
+  org.opencontainers.image.source: https://github.com/damnedmaker/any-secrets

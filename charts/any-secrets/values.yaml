@@ -3,7 +3,7 @@
 # Everything else is referenced by the name of a Secret you create yourself.
 
 image:
-  repository: ghcr.io/szymonrychu/any-secrets
+  repository: ghcr.io/damnedmaker/any-secrets
   # Empty means the chart appVersion, which the OCI-published chart sets to the
   # release version. Pin image.tag to the X.Y.Z you want on a checkout install.
   tag: ""

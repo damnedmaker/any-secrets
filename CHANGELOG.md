@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.1 - 2026-12-29
+
+- Images and chart are published to `ghcr.io/damnedmaker/any-secrets` and `ghcr.io/damnedmaker/charts/any-secrets`.
+
 ## v0.3.0 - 2026-12-29
 
 - `GET /api/v1/version` (with a login) answers `{"version":"X.Y.Z"}`, the release the server runs.
