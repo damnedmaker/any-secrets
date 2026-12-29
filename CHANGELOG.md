@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- CI: pull requests are checked for new dependencies with known vulnerabilities; checkouts that push nothing keep no token.
+- CI: checkouts that push nothing keep no token.
 
 ## v0.3.1 - 2026-12-29
 
