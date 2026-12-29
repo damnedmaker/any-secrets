@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI: pull requests are checked for new dependencies with known vulnerabilities.
+
 ## v0.3.1 - 2026-12-29
 
 - Images and chart are published to `ghcr.io/damnedmaker/any-secrets` and `ghcr.io/damnedmaker/charts/any-secrets`.
