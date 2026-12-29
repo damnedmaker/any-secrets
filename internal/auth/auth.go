@@ -59,12 +59,13 @@ var plainNameRe = regexp.MustCompile(`^[A-Za-z0-9._@+-]{1,64}$`)
 
 // Verifier authenticates requests by their bearer token.
 type Verifier struct {
-	v        *oidc.IDTokenVerifier
-	issuer   string
-	audience string
-	groupsAt string
-	tenants  []config.Tenant
-	now      func() time.Time
+	v         *oidc.IDTokenVerifier
+	issuer    string
+	audience  string
+	typeCheck string
+	groupsAt  string
+	tenants   []config.Tenant
+	now       func() time.Time
 }
 
 type options struct {
@@ -108,8 +109,8 @@ func New(ctx context.Context, a config.Auth, t config.Tenancy, opts ...Option) (
 		SupportedSigningAlgs: SigningAlgs,
 		SkipExpiryCheck:      true, // exp and nbf are checked with a symmetric ClockSkew
 	})
-	return &Verifier{v: v, issuer: a.OIDC.Issuer, audience: a.OIDC.Audience, groupsAt: a.Claims.Groups,
-		tenants: slices.Clone(t.Tenants), now: o.now}, nil
+	return &Verifier{v: v, issuer: a.OIDC.Issuer, audience: a.OIDC.Audience, typeCheck: a.OIDC.TokenTypeCheck,
+		groupsAt: a.Claims.Groups, tenants: slices.Clone(t.Tenants), now: o.now}, nil
 }
 
 func unauthenticated(reason string) error { return &domain.Unauthenticated{Reason: reason} }
@@ -152,7 +153,8 @@ func (v *Verifier) Authenticate(r *http.Request) (domain.Principal, error) {
 		return domain.Principal{}, unauthenticated("missing subject")
 	}
 	// Keycloak types an access token "Bearer"; ID, Refresh, Logout and Offline tokens are other things.
-	if claims["typ"] != "Bearer" {
+	// Only the explicit opt-out lets a token without typ through, so an unset value keeps the check.
+	if typ, has := claims["typ"]; typ != "Bearer" && (has || v.typeCheck != config.TokenTypeNone) {
 		return domain.Principal{}, unauthenticated("not an access token")
 	}
 	p := domain.Principal{Subject: tok.Subject, Name: name(claims, tok.Subject), Groups: v.groups(claims)}

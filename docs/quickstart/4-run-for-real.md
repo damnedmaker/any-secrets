@@ -9,7 +9,9 @@ The commands of this page are not run in CI: they need a cluster, a login provid
 You need:
 
 - A Kubernetes cluster and Helm.
-- An OIDC issuer (https) whose access tokens have the audience you configure, a claim `typ` with the value `Bearer` (Keycloak sets it; a token without it is refused) and a groups claim.
+- An OIDC issuer (https) whose access tokens have the audience you configure, a claim `typ` with the value `Bearer` (Keycloak sets it; a token without it is refused, see below) and a groups claim.
+  - A provider whose access tokens carry no `typ`, such as Dex, needs `auth.oidc.token_type_check: none`. A token without `typ` is then accepted, any value other than `Bearer` is still refused. any-secrets then cannot tell an ID token without `typ` from an access token, so such an ID token issued for the audience is accepted too: use an audience of its own for any-secrets where the provider allows it, and keep the default with a provider that sends the claim.
+  - Dex puts groups in a token only when the `groups` scope is requested, and without them a caller gets no tenant. It issues a refresh token only with `offline_access`. any-secrets tells clients to request `openid profile` only, so set your client to request `[groups, offline_access]` as well.
 - TLS in front of the service: the chart makes no Ingress, and `server.public_url` and `server.links_url` must be https. Route the first to the Service port `http` (MCP) and the second to the port `links` (`service.linksPort`), which serves only the upload links and so can be open to whoever uploads.
 - A PostgreSQL database, or the chart's SQLite volume.
 - A PGP public key of the people or pipeline that must open the files too.

@@ -45,7 +45,15 @@ type Auth struct {
 type OIDC struct {
 	Issuer   string `koanf:"issuer" yaml:"issuer"`     // OIDC issuer URL (https, or http on a loopback host).
 	Audience string `koanf:"audience" yaml:"audience"` // Expected token audience.
+
+	TokenTypeCheck string `koanf:"token_type_check" yaml:"token_type_check"` // bearer requires the typ claim "Bearer" of a Keycloak access token; none also accepts a token without typ, for providers that send none (Dex), and then an ID token without typ with the audience is accepted as an access token; any other typ value stays refused. Issuer, audience, signature and times are verified either way.
 }
+
+// Values of auth.oidc.token_type_check.
+const (
+	TokenTypeBearer = "bearer"
+	TokenTypeNone   = "none"
+)
 
 // Claims names the token claim that carries groups.
 type Claims struct {
@@ -93,7 +101,7 @@ func Default() Config {
 	return Config{
 		Database: Database{Driver: "sqlite"},
 		Log:      Log{Level: "info", Format: "text"},
-		Auth:     Auth{Claims: Claims{Groups: "groups"}},
+		Auth:     Auth{OIDC: OIDC{TokenTypeCheck: TokenTypeBearer}, Claims: Claims{Groups: "groups"}},
 		Server:   Server{Listen: "127.0.0.1:8080", LinksListen: "127.0.0.1:8081"},
 		Keys:     Keys{Dir: "/etc/any-secrets/keys"},
 		Dict:     Dict{Every: 15 * time.Second},

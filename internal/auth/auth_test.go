@@ -103,6 +103,7 @@ func TestRejectsExpiredWrongAudienceWrongIssuer(t *testing.T) {
 		{"alg HS256", "Bearer " + unsigned(t, "HS256", []byte("k1"), full), "unsupported algorithm"},
 		{"no sub", "Bearer " + iss.Token(t, map[string]any{"sub": nil}), "missing subject"},
 		{"ID token typ", "Bearer " + iss.Token(t, map[string]any{"typ": "ID"}), "not an access token"},
+		{"no typ", "Bearer " + iss.Token(t, map[string]any{"typ": nil}), "not an access token"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := authenticate(v, tc.header, "")
@@ -147,6 +148,41 @@ func TestTenantSelection(t *testing.T) {
 				t.Fatalf("principal = %+v, %v; want tenant %q", p, err, tc.tenant)
 			}
 		})
+	}
+}
+
+func TestTokenTypeCheckNoneStillVerifiesTheRest(t *testing.T) {
+	iss, other := authtest.New(t), authtest.New(t)
+	a := config.Auth{OIDC: config.OIDC{Issuer: iss.URL, Audience: authtest.Audience, TokenTypeCheck: config.TokenTypeNone}, Claims: config.Claims{Groups: "groups"}}
+	v, err := auth.New(context.Background(), a, oneTenant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token := func(i *authtest.Issuer, claim string, value any) string {
+		return "Bearer " + i.Token(t, map[string]any{"groups": "users", claim: value})
+	}
+	for _, typ := range []any{nil, "Bearer"} {
+		if _, err := authenticate(v, token(iss, "typ", typ), ""); err != nil {
+			t.Fatalf("typ %v: %v", typ, err)
+		}
+	}
+	for _, tc := range []struct {
+		header, reason string
+	}{
+		{token(iss, "typ", "ID"), "not an access token"},
+		{token(iss, "typ", "Logout"), "not an access token"},
+		{token(iss, "typ", "Refresh"), "not an access token"},
+		{token(iss, "typ", ""), "not an access token"},
+		{token(iss, "typ", 1), "not an access token"},
+		{token(iss, "aud", "someone-else"), "bad audience"},
+		{token(iss, "iss", "https://other.example.test"), "bad issuer"},
+		{token(other, "iss", iss.URL), "bad signature"},
+		{token(iss, "exp", time.Now().Add(-time.Minute).Unix()), "expired"},
+	} {
+		var ue *domain.Unauthenticated
+		if _, err := authenticate(v, tc.header, ""); !errors.As(err, &ue) || ue.Reason != tc.reason {
+			t.Errorf("err = %v, want unauthenticated %q", err, tc.reason)
+		}
 	}
 }
 

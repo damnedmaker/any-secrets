@@ -22,6 +22,7 @@ func TestValidateRejects(t *testing.T) {
 		{"bad log level", "log: {level: loud}", "log.level"},
 		{"no issuer", "auth: {oidc: {issuer: ''}}", "auth.oidc.issuer"},
 		{"http issuer", "auth: {oidc: {issuer: 'http://idp.example.com'}}", "auth.oidc.issuer"},
+		{"unknown token type check", "auth: {oidc: {issuer: 'https://idp.example.com', token_type_check: any}}", "auth.oidc.token_type_check"},
 		{"no tenant", "tenancy: {tenants: []}", "tenancy.tenants"},
 		{"bad tenant name", "tenancy: {tenants: [{name: Team, groups: [g]}]}", "tenancy.tenants[0].name"},
 		{"duplicate tenant", "tenancy: {tenants: [{name: a, groups: [g]}, {name: a, groups: [h]}]}", "duplicated"},
