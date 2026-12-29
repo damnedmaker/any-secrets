@@ -36,6 +36,7 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
     mise run test
     mise run test:race       # cgo on, needs a C compiler
     mise run test:postgres   # needs ANY_SECRETS_TEST_POSTGRES_URL
+    mise run test:dex        # sign-in through a real Dex (needs Docker; CI test job)
     mise run test:upgrade    # previous release tag -> this tree -> previous release, when a migration was added or changed
     mise run lint
     mise run fmt

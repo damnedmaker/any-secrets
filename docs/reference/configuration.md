@@ -11,6 +11,7 @@ One YAML file, named by `--config` or `ANY_SECRETS_CONFIG` ([example](../../exam
 | `log.format` | `text` | `text` or `json` |
 | `auth.oidc.issuer` | none, required | https URL; http only on a loopback host |
 | `auth.oidc.audience` | none, to serve | expected token audience |
+| `auth.oidc.token_type_check` | `bearer` | `bearer` requires the claim `typ` to be `Bearer`; `none` also accepts a token without `typ`, for providers that send none (Dex), and then an ID token without `typ` with the audience is accepted as an access token; any other `typ` stays refused; issuer, audience, signature and times are verified either way |
 | `auth.claims.groups` | `groups` | claim with the group names, or a dotted path such as `realm_access.roles` |
 | `tenancy.tenants[].name` | at least one tenant | 1 to 64 of `a-z 0-9 - _` |
 | `tenancy.tenants[].groups` | required | token groups admitted to the tenant |
