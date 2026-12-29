@@ -14,6 +14,10 @@
 - Documentation: a local quickstart (`tools/any-secrets-demo`, for trying out only).
 - Documentation: terminal pictures of the path, written by `mise run docs:screenshots`.
 
+### Fixed
+
+- The warning that the database is newer, and other messages of packages without a logger of their own, follow `log.level` and `log.format`.
+
 ## v0.1.0 - 2026-12-26
 
 First release: an MCP server that puts stored secrets into SOPS files without showing them.
