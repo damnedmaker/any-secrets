@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- CI: checkouts that push nothing keep no token.
+
 ## v0.3.1 - 2026-12-29
 
 - Images and chart are published to `ghcr.io/damnedmaker/any-secrets` and `ghcr.io/damnedmaker/charts/any-secrets`.
