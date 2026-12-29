@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `GET /api/v1/version` (with a login) answers `{"version":"X.Y.Z"}`, the release the server runs.
 - Docs: how to leave: SOPS files with your own key, database dump and master key.
 - `auth.oidc.token_type_check`: `bearer` (default, as before) requires the claim `typ` to be `Bearer`; `none` also accepts a token without `typ`, for providers that send none, such as Dex, and still refuses every other value. With `none` an ID token without `typ` issued for the audience is accepted as an access token; issuer, audience, signature and times are still verified.
 

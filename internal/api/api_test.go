@@ -13,6 +13,7 @@ import (
 
 	"github.com/szymonrychu/any-secrets/internal/api"
 	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/szymonrychu/any-secrets/internal/version"
 )
 
 func newServer(t *testing.T, o api.Options) *httptest.Server {
@@ -92,6 +93,22 @@ func TestMCPHasItsOwnPathSuffixedResourceMetadata(t *testing.T) {
 	want := `{"resource":"https://secrets.example.test/mcp","authorization_servers":["https://auth.example.test"],"bearer_methods_supported":["header"],"scopes_supported":["openid","profile"]}`
 	if code != 200 || strings.TrimSpace(body) != want {
 		t.Errorf("mcp metadata = %d %s, want %s", code, body, want)
+	}
+}
+
+// The answer is the released version and nothing else, and only with a login.
+func TestVersionAnswersOnlyTheReleasedVersion(t *testing.T) {
+	old := version.Version
+	version.Version = "1.2.3"
+	t.Cleanup(func() { version.Version = old })
+	ts := newServer(t, api.Options{Auth: func(*http.Request) (domain.Principal, error) {
+		return domain.Principal{Subject: "alice", TenantID: "team-a"}, nil
+	}})
+	if code, body, _ := do(t, "GET", ts.URL+"/api/v1/version", ""); code != 200 || strings.TrimSpace(body) != `{"version":"1.2.3"}` {
+		t.Errorf("= %d %s", code, body)
+	}
+	if code, body, _ := do(t, "GET", refusing(t).URL+"/api/v1/version", ""); code != 401 || strings.Contains(body, "1.2.3") {
+		t.Errorf("without a login = %d %s", code, body)
 	}
 }
 
@@ -222,6 +239,7 @@ func TestLinksAreServedApartFromTheRest(t *testing.T) {
 	for _, path := range []string{
 		"/mcp", "/t/team-a/mcp", "/healthz", "/readyz", "/.well-known/oauth-protected-resource",
 		"/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource/t/team-a/mcp",
+		"/api/v1/version",
 	} {
 		if code, _, _ := do(t, "GET", links.URL+path, ""); code != http.StatusNotFound {
 			t.Errorf("%s on the links server: %d", path, code)
