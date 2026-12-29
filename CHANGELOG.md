@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.0 - 2026-12-29
 
 - `GET /api/v1/version` (with a login) answers `{"version":"X.Y.Z"}`, the release the server runs.
 - Docs: how to leave: SOPS files with your own key, database dump and master key.
