@@ -6,6 +6,7 @@ One YAML file, named by `--config` or `ANY_SECRETS_CONFIG` ([example](../../exam
 |---|---|---|
 | `database.driver` | `sqlite` | `sqlite` or `postgres` |
 | `database.url` | none, required | SQLite `file:` URL or `postgres://` URL |
+| `database.unsafe_allow_newer_schema` | `false` | unsafe: start on a database that a newer release has migrated, which may damage data; off, such a start fails |
 | `log.level` | `info` | `debug`, `info`, `warn` or `error` |
 | `log.format` | `text` | `text` or `json` |
 | `auth.oidc.issuer` | none, required | https URL; http only on a loopback host |

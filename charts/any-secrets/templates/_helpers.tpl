@@ -56,4 +56,8 @@ app.kubernetes.io/instance: {{ .Release.Name }}
       name: {{ .Values.secretEnv.databaseUrl.secretName }}
       key: {{ .Values.secretEnv.databaseUrl.key }}
   {{- end }}
+{{- if .Values.database.unsafeAllowNewerSchema }}
+- name: ANY_SECRETS_DATABASE__UNSAFE_ALLOW_NEWER_SCHEMA
+  value: "true"
+{{- end }}
 {{- end -}}

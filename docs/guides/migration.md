@@ -12,7 +12,8 @@ What the code does:
 
 - The database migrations are embedded in the binary and forward-only: there is no downgrade.
 - `serve` applies the pending ones at start; `any-secrets migrate` applies them and exits.
-- An older binary does not refuse a database that a newer one has migrated, so do not count on an error to stop a rollback.
+- A binary refuses a database that a newer one has migrated: `serve`, `migrate` and the chart's initContainer fail with both schema versions, so a rollback fails at start until the backup is restored. The check runs at start only. Releases up to 0.1 have no such check and start on it.
+- [`database.unsafe_allow_newer_schema`](../reference/configuration.md) (chart value `database.unsafeAllowNewerSchema`) starts anyway. The older release does not know the newer schema and may damage data, so back up first and turn it off afterwards.
 
 So:
 
@@ -21,7 +22,7 @@ So:
 3. Run `helm upgrade` with the new `--version` and your [values file](../quickstart/4-run-for-real.md#install). On a checkout with a pinned `image.tag`, change the tag as well.
 4. Check `GET /readyz`.
 
-With SQLite the chart stops the old pod before it starts the new one. With PostgreSQL it rolls: the new pod's `migrate` initContainer changes the schema while the old pod still serves, so scale the Deployment to 0 first if that is not acceptable.
+With SQLite the chart stops the old pod before it starts the new one. With PostgreSQL it rolls: the new pod's `migrate` initContainer changes the schema while the old pod still serves, so scale the Deployment to 0 first if that is not acceptable. A pod of the older release that restarts after the new one has migrated a PostgreSQL database is refused until the rollout finishes.
 
 To go back, install the old version and restore the backup taken before the upgrade in place of the migrated database (for SQLite, remove leftover `-wal` and `-shm` files).
 

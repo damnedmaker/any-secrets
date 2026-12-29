@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** a release refuses to start on a database that a newer release has migrated, naming both schema versions. `database.unsafe_allow_newer_schema` (chart value `database.unsafeAllowNewerSchema`) starts anyway and may damage data. On PostgreSQL, a pod of the older release that restarts in the middle of a rollout is refused.
 - Breaking: upload links are served on a listener of their own (`server.links_listen`, chart `service.linksPort`, 8081) and are gone from the main one. `server.links_url` is required to serve and is the address in the link: route it to the new port.
 - Docs: a migration guide for upgrades and for moving a local database to a shared deployment.
 - Docs: the docs index shows a picture.
