@@ -58,7 +58,7 @@ Two listeners, with the same timeouts and limits. `/files/<token>` is served on 
 | Path | What | Login |
 |---|---|---|
 | `/mcp`, `/t/<tenant>/mcp` | MCP over streamable HTTP | OIDC bearer token |
-| `/api/v1/version` | `GET`: `{"version":"X.Y.Z"}`, the release the server runs (`dev` for a build without one) | OIDC bearer token |
+| `/api/v1/version` | `GET`: `{"version":"X.Y.Z"}`, the release the server runs (`dev` for a build without one). A caller who belongs to several tenants must send the `X-Any-Secrets-Tenant` header | OIDC bearer token |
 | `/files/<token>` | one upload of a file | the link |
 | `/healthz`, `/readyz` | health and readiness | none |
 | `/.well-known/oauth-protected-resource` | OAuth resource metadata | none |

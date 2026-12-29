@@ -239,6 +239,7 @@ func TestLinksAreServedApartFromTheRest(t *testing.T) {
 	for _, path := range []string{
 		"/mcp", "/t/team-a/mcp", "/healthz", "/readyz", "/.well-known/oauth-protected-resource",
 		"/.well-known/oauth-protected-resource/mcp", "/.well-known/oauth-protected-resource/t/team-a/mcp",
+		"/api/v1/version",
 	} {
 		if code, _, _ := do(t, "GET", links.URL+path, ""); code != http.StatusNotFound {
 			t.Errorf("%s on the links server: %d", path, code)
