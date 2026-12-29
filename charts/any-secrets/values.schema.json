@@ -51,7 +51,7 @@
     "database": {
       "type": "object",
       "additionalProperties": false,
-      "properties": {"driver": {"enum": ["postgres", "sqlite"]}}
+      "properties": {"driver": {"enum": ["postgres", "sqlite"]}, "unsafeAllowNewerSchema": {"type": "boolean"}}
     },
     "secretEnv": {
       "type": "object",

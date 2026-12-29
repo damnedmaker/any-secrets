@@ -31,12 +31,16 @@ func TestEnvOverridesFileAndFlagsOverrideEnv(t *testing.T) {
 	path := writeYAML(t, base+"log: {level: warn, format: json}\ndict: {every: 1m}\n")
 	t.Setenv("ANY_SECRETS_LOG__LEVEL", "error")
 	t.Setenv("ANY_SECRETS_LOG__FORMAT", "text")
+	t.Setenv("ANY_SECRETS_DATABASE__UNSAFE_ALLOW_NEWER_SCHEMA", "true")
 	t.Setenv("ANY_SECRETS_CONFIG", path)
 	flags := map[string]string{"log-format": "json"}
 
 	cfg, _, err := config.Load(config.Options{Flags: flags})
 	if err != nil {
 		t.Fatalf("load: %v", err)
+	}
+	if !cfg.Database.UnsafeAllowNewerSchema {
+		t.Error("env bool: unsafe_allow_newer_schema not set")
 	}
 	if cfg.Log.Level != "error" {
 		t.Errorf("env should beat file: level = %q", cfg.Log.Level)

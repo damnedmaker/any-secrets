@@ -46,6 +46,11 @@ for out in "$plain" "$full"; do
   ! grep -E '^ +checksum/' <<<"$out" | grep -qv 'checksum/config:' || die "a checksum annotation other than checksum/config"
 done
 
+# shellcheck disable=SC2086
+newer=$(render $base --set database.unsafeAllowNewerSchema=true)
+[ "$(grep -c 'name: ANY_SECRETS_DATABASE__UNSAFE_ALLOW_NEWER_SCHEMA' <<<"$newer")" = 2 ] ||
+  die "unsafeAllowNewerSchema must reach the server and the migrate initContainer"
+
 existing=$(render -f $dict --set tenantSecrets.tenants=null --set tenantSecrets.existingSecret=my-dict)
 [ "$(secrets "$existing")" = 0 ] || die "existingSecret renders a Secret"
 grep -q 'secretName: my-dict$' <<<"$existing" || die "existingSecret is not mounted"

@@ -55,6 +55,9 @@ tenantSecrets:
 database:
   # postgres or sqlite. Postgres is external: any-secrets does not deploy one.
   driver: postgres
+  # Unsafe: start also on a database that a newer release has migrated, which may
+  # damage data. Off, an older image fails to start after a newer one has run.
+  unsafeAllowNewerSchema: false
 
 # Environment variables read from existing Secrets, by name and key.
 secretEnv:

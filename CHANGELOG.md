@@ -12,6 +12,14 @@
 - Documentation: a local quickstart (`tools/any-secrets-demo`, for trying out only).
 - Documentation: terminal pictures of the path, written by `mise run docs:screenshots`.
 
+### Changed
+
+- **Breaking:** a release refuses to start on a database that a newer release has migrated, naming both schema versions. `database.unsafe_allow_newer_schema` (chart value `database.unsafeAllowNewerSchema`) starts anyway and may damage data. On PostgreSQL, a pod of the older release that restarts in the middle of a rollout is refused.
+
+### Fixed
+
+- The warning that the database is newer, and other messages of packages without a logger of their own, follow `log.level` and `log.format`.
+
 ## v0.1.0 - 2026-12-26
 
 First release: an MCP server that puts stored secrets into SOPS files without showing them.
