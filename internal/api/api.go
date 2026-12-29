@@ -1,6 +1,6 @@
 // Package api is the HTTP front end: the MCP mounts behind their login with
 // health and readiness, the file upload mount on a listener of its own, and
-// the server lifecycle. It depends on domain only.
+// the server lifecycle. It depends on domain and version only.
 package api
 
 import (
@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/szymonrychu/any-secrets/internal/version"
 )
 
 // Authenticator derives the principal of a request: a *domain.Unauthenticated
@@ -43,7 +44,8 @@ const metadataPath = "/.well-known/oauth-protected-resource"
 
 // Options configure New.
 type Options struct {
-	// Auth derives the principal; required with MCP.
+	// Auth derives the principal; required with MCP. When set, "GET
+	// /api/v1/version" is served behind it.
 	Auth Authenticator
 	// Resource, when set, is served as RFC 9728 protected resource metadata
 	// and named in the WWW-Authenticate header of every 401.
@@ -139,6 +141,11 @@ func New(o Options) *Server {
 		s.mux.HandleFunc("GET "+metadataPath, func(w http.ResponseWriter, _ *http.Request) {
 			writeJSON(w, http.StatusOK, o.Resource)
 		})
+	}
+	if o.Auth != nil {
+		s.mux.Handle("GET /api/v1/version", s.authenticated(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			writeJSON(w, http.StatusOK, map[string]string{"version": version.Version})
+		}), o.Resource))
 	}
 	if o.MCP != nil {
 		var res *ProtectedResource
