@@ -62,7 +62,7 @@ config:
 ```
 
 ```sh
-helm install any-secrets oci://ghcr.io/szymonrychu/charts/any-secrets --version 0.1.0 -f values.yaml
+helm install any-secrets oci://ghcr.io/szymonrychu/charts/any-secrets --version 0.2.0 -f values.yaml
 ```
 
 The chart sets no memory limit by itself; choose one for your load (512Mi above is a starting point, not a measurement). For Postgres set `database.driver: postgres` and `secretEnv.databaseUrl.secretName`. Dict entries go in `tenantSecrets.tenants` (in an encrypted values file) or in a Secret named by `tenantSecrets.existingSecret`.
