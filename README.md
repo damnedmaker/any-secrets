@@ -53,6 +53,10 @@ $ grep 'password: ENC' try/app.yaml | cut -c1-44
 
 What this does: [step 1](docs/quickstart/1-local-file.md). Then: [step 2, an agent does the same](docs/quickstart/2-agent.md).
 
+### What a real install needs
+
+Required: an OIDC issuer, TLS in front, a database (SQLite or PostgreSQL), a master key, an age key per tenant and a PGP public key. Optional: Kubernetes and Helm, PostgreSQL, declared secrets. Details: [step 4](docs/quickstart/4-run-for-real.md).
+
 ## When not to use it
 
 - Your agents are hostile, or run code beside the decryption keys: [why](docs/how-it-works.md#what-it-does-not-protect-against).

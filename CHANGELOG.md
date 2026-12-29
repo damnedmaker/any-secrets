@@ -3,6 +3,7 @@
 ## Unreleased
 
 - CI: checkouts that push nothing keep no token.
+- Docs: each need of a real install is marked required or optional.
 
 ## v0.3.1 - 2026-12-29
 
