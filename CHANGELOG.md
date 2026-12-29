@@ -2,9 +2,7 @@
 
 ## Unreleased
 
-### Changed
-
-- **Breaking:** a release refuses to start on a database that a newer release has migrated, naming both schema versions. `database.unsafe_allow_newer_schema` (chart value `database.unsafeAllowNewerSchema`) starts anyway and may damage data. On PostgreSQL, a pod of the older release that restarts in the middle of a rollout is refused.
+- `any-secrets migrate down <version>` takes the database down to a schema version. Every migration after 1 carries a Down section; schema 1 is forward-only.
 - Breaking: upload links are served on a listener of their own (`server.links_listen`, chart `service.linksPort`, 8081) and are gone from the main one. `server.links_url` is required to serve and is the address in the link: route it to the new port.
 - Docs: a migration guide for upgrades and for moving a local database to a shared deployment.
 - Docs: the docs index shows a picture.
@@ -13,6 +11,10 @@
 - Documentation: a shorter README and a numbered path under `docs/`.
 - Documentation: a local quickstart (`tools/any-secrets-demo`, for trying out only).
 - Documentation: terminal pictures of the path, written by `mise run docs:screenshots`.
+
+### Changed
+
+- **Breaking:** a release refuses to start on a database that a newer release has migrated, naming both schema versions. `database.unsafe_allow_newer_schema` (chart value `database.unsafeAllowNewerSchema`) starts anyway and may damage data. On PostgreSQL, a pod of the older release that restarts in the middle of a rollout is refused.
 
 ### Fixed
 

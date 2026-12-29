@@ -10,21 +10,35 @@ The database holds the stored secrets, sealed. `master.key` opens them and is no
 
 What the code does:
 
-- The database migrations are embedded in the binary and forward-only: there is no downgrade.
+- The database migrations are embedded in the binary. Schema 1 is forward-only; every later migration can be reverted with `migrate down` ([below](#go-back-to-an-older-version)).
 - `serve` applies the pending ones at start; `any-secrets migrate` applies them and exits.
-- A binary refuses a database that a newer one has migrated: `serve`, `migrate` and the chart's initContainer fail with both schema versions, so a rollback fails at start until the backup is restored. The check runs at start only. Releases up to 0.1 have no such check and start on it.
+- A binary refuses a database that a newer one has migrated: `serve`, `migrate` and the chart's initContainer fail with both schema versions, so a rollback fails at start until the schema is taken down or the backup is restored. The check runs at start only. Releases up to 0.1 have no such check and start on it.
 - [`database.unsafe_allow_newer_schema`](../reference/configuration.md) (chart value `database.unsafeAllowNewerSchema`) starts anyway. The older release does not know the newer schema and may damage data, so back up first and turn it off afterwards.
 
 So:
 
 1. Read the [changelog](../../CHANGELOG.md) from your version to the new one.
-2. Back up: `pg_dump` for PostgreSQL, or a copy of the SQLite file taken while the server is stopped.
+2. Back up: `pg_dump` for PostgreSQL, or a copy of the SQLite file taken while the server is stopped. Record the schema version: `any-secrets migrate` of the version you run now prints it.
 3. Run `helm upgrade` with the new `--version` and your [values file](../quickstart/4-run-for-real.md#install). On a checkout with a pinned `image.tag`, change the tag as well.
 4. Check `GET /readyz`.
 
 With SQLite the chart stops the old pod before it starts the new one. With PostgreSQL it rolls: the new pod's `migrate` initContainer changes the schema while the old pod still serves, so scale the Deployment to 0 first if that is not acceptable. A pod of the older release that restarts after the new one has migrated a PostgreSQL database is refused until the rollout finishes.
 
-To go back, install the old version and restore the backup taken before the upgrade in place of the migrated database (for SQLite, remove leftover `-wal` and `-shm` files).
+### Go back to an older version
+
+Two ways:
+
+- Keep the data written since the upgrade: take the schema down with `any-secrets migrate down <version>`, then install the old version.
+- Get the data as it was: install the old version and restore the backup taken before the upgrade in place of the migrated database (for SQLite, remove leftover `-wal` and `-shm` files).
+
+`<version>` is the schema version of the release you go back to. Take it from the record you made before the upgrade, or run `migrate` of the old release on a new, empty database and read what it prints. Never run the old release's `migrate` on the upgraded database: it refuses it, or up to 0.1 only prints the newer version.
+
+1. Back up the database.
+2. Stop the servers (scale the Deployment to 0).
+3. Run `any-secrets migrate down <version> --config <file>` with the newer release, which alone holds the undo steps. On the chart, the image has no shell: run a one-off pod of the newer image with these arguments, the release's configuration and, for SQLite, its volume.
+4. Install the old release. Any `serve` or `migrate` of the newer one would migrate the database up again.
+
+Data held only by the reverted schema is lost. The command refuses a version below 1 or one it cannot reach, and a SQLite database file that does not exist.
 
 ## Move from a local database to a shared deployment
 

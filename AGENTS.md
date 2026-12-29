@@ -47,6 +47,7 @@ Build with `CGO_ENABLED=0`.
 ## Conventions
 
 - TDD; test observable behaviour only, one test per behaviour, table-driven variants. No tests of static config or wiring.
+- Every new migration, SQLite and Postgres, carries a `-- +goose Down` section that reverts it (a test fails without one). `00001_init` stays as it is.
 - No em dashes, smart quotes, arrows or decorative Unicode. Plain hyphens and straight quotes.
 - Conventional commit titles. Update `CHANGELOG.md` under `## Unreleased` and `MEMORY.md` for non-obvious decisions.
 - Before each commit: `gitleaks git --pre-commit --staged --redact --no-banner`. Never skip hooks.
