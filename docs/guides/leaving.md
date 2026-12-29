@@ -14,7 +14,7 @@ Older files may have other PGP recipients. So before you stop the server, try ev
 for f in app.yaml other.yaml; do sops decrypt "$f" >/dev/null && echo "ok $f" || echo "FAILED $f"; done
 ```
 
-Add your key to a file that fails: `SOPS_AGE_KEY_FILE=age-team-a.key sops rotate --in-place --add-pgp <fingerprint> app.yaml`.
+Add your key to a file that fails: `SOPS_AGE_KEY_FILE=age-team-a.key sops rotate --in-place --add-pgp <fingerprint> app.yaml`. This needs the public key of every PGP recipient of the file in your keyring. any-secrets accepts the file afterwards only if its PGP keys are then exactly those of `sops.pgp_public_keys`.
 
 To drop the tenant's age key later: `sops rotate --in-place --rm-age <age_recipient> app.yaml`, with every remaining PGP public key in your keyring. any-secrets refuses the file after that. Git history does not change: the tenant's key still opens the old commits, so if it may have leaked, change the values themselves.
 
@@ -43,25 +43,29 @@ These bring back the whole store, with every value still sealed. Only any-secret
 
 SQLite, run locally: stop the server, then copy the database file, and `any-secrets.db-wal` if there is one.
 
-SQLite on the chart: **removing the release deletes the volume claim, and the database with it**, so copy and check first. The image has no shell, so stop the server and copy through a helper pod. This needs `persistence.enabled` (the default): without it, scaling down already deletes the database. With release name `any-secrets`:
+SQLite on the chart: **removing the release deletes the volume claim, and the database with it**, so copy and check first. The image has no shell, so stop the server and copy through a helper pod. This needs `persistence.enabled` (the default): without it, scaling down already deletes the database. With release name `any-secrets`, one command at a time: if the first `kubectl wait` fails, do not go on, as a copy of a running server's database may be broken.
 
 ```sh
 ns=example    # the namespace of the release
 db=$(mktemp -d "$HOME/any-secrets-db.XXXXXX")    # new and empty, outside any git checkout
 kubectl scale deployment/any-secrets --replicas=0 -n "$ns"
-kubectl wait --for=delete pod -l app.kubernetes.io/instance=any-secrets -n "$ns"
+kubectl wait --for=delete pod -l app.kubernetes.io/instance=any-secrets -n "$ns" --timeout=5m    # stop here if this fails
 kubectl apply -n "$ns" -f - <<'END'
 apiVersion: v1
 kind: Pod
 metadata: {name: any-secrets-copy}
 spec:
-  securityContext: {runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532}
+  securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, fsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
   containers:
-    - {name: copy, image: busybox, command: [sleep, "3600"], volumeMounts: [{name: data, mountPath: /data}]}
+    - name: copy
+      image: busybox
+      command: [sleep, "3600"]
+      securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+      volumeMounts: [{name: data, mountPath: /data}]
   volumes:
     - {name: data, persistentVolumeClaim: {claimName: any-secrets}}
 END
-kubectl wait --for=condition=Ready pod/any-secrets-copy -n "$ns"
+kubectl wait --for=condition=Ready pod/any-secrets-copy -n "$ns" --timeout=5m
 kubectl cp -n "$ns" any-secrets-copy:/data "$db"
 kubectl exec -n "$ns" any-secrets-copy -- ls -l /data
 ls -l "$db"    # check: the same files with the same sizes
