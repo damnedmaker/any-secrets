@@ -20,6 +20,10 @@ description = "Run all tests under the race detector (needs cgo and a C compiler
 env = { CGO_ENABLED = "1" }
 run = "go test -race -count=1 ./..."
 
+[tasks."test:upgrade"]
+description = "When a migration was added or changed since the newest release tag: that release writes data, this tree reads it, the release then starts on it again (SQLite; PostgreSQL too with ANY_SECRETS_TEST_POSTGRES_URL, which must be empty)"
+run = "scripts/upgrade-test.sh"
+
 [tasks."test:postgres"]
 description = "Run the tests with Postgres (needs ANY_SECRETS_TEST_POSTGRES_URL)"
 # -p 1: the packages share one database and drop the public schema per test
