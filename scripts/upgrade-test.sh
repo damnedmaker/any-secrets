@@ -1,17 +1,10 @@
 #!/usr/bin/env bash
-# Upgrade test (mise run test:upgrade), for changes that add or change a migration
-# since the newest released tag HEAD contains: that release writes data, this
-# tree reads it, then the release starts on the migrated database again, as a
-# rollback after a failed upgrade would, and keeps serving reads and writes.
-# A release that refuses newer data, on a database this tree moved to a newer
-# migration version, is first checked to refuse, then started with
-# database.unsafe_allow_newer_schema; else it starts without it.
-# SQLite always runs; PostgreSQL too when ANY_SECRETS_TEST_POSTGRES_URL names an
-# empty database. The released any-secrets-demo makes the test keys, the token
-# issuer and the calls, on its fixed loopback ports. No value, key or ciphertext
-# is printed: what a file holds is compared by digest (tools/any-secrets-digest).
-# Needs git with the release tags, go, curl and jq.
+# Upgrade test (mise run test:upgrade), when a migration was added or changed since
+# the previous release: it writes, this tree reads, it starts again as a rollback.
+# SQLite, and PostgreSQL with ANY_SECRETS_TEST_POSTGRES_URL (an empty database).
+# Needs git with the release tags, go and jq. No value or key is printed.
 set -euo pipefail
+{ set +x; } 2>/dev/null
 cd "$(git rev-parse --show-toplevel)"
 repo=$PWD
 pg=${ANY_SECRETS_TEST_POSTGRES_URL:-}
@@ -47,11 +40,18 @@ if same sqlite && same postgres; then
 fi
 
 mkdir "$tmp/old" "$tmp/new"
-go -C "$tmp/src" build -o "$tmp/old/" ./cmd/any-secrets ./tools/any-secrets-demo
+go -C "$tmp/src" build -o "$tmp/old/" ./cmd/any-secrets
+# 0.1.0 has no demo: then the one of this tree drives the released server.
+demo_tree=$repo
+[ ! -d "$tmp/src/tools/any-secrets-demo" ] || demo_tree=$tmp/src
+go -C "$demo_tree" build -o "$tmp/old/" ./tools/any-secrets-demo
 go build -o "$tmp/new/" ./cmd/any-secrets
-go build -o "$tmp/digest" ./tools/any-secrets-digest
-# The demo starts the server that lies beside it: the released demo drives both.
+go build -o "$tmp/same" ./tools/any-secrets-same
+# The demo starts the server that lies beside it.
 cp "$tmp/old/any-secrets-demo" "$tmp/new/"
+# A release without the links listener rejects its keys as unknown.
+links=1
+grep -q links_url "$tmp/src/internal/config/config.go" || links=
 refuses=
 if grep -q unsafe_allow_newer_schema "$tmp/src/internal/config/config.go"; then refuses=1; fi
 
@@ -61,6 +61,13 @@ export HOME=$tmp XDG_CONFIG_HOME=$tmp
 cd "$tmp"
 
 start() { # start <old|new>
+  # shellcheck disable=SC2016 # jq variable
+  if [ -z "$links" ]; then
+    case $1 in
+      old) configure 'del(.server.links_listen, .server.links_url)' ;;
+      new) configure '.server += $links' --argjson links "$links_config" ;;
+    esac
+  fi
   "$tmp/$1/any-secrets-demo" serve "$dir" >"$tmp/serve.log" 2>&1 &
   server=$!
   # A call waits for /readyz.
@@ -74,12 +81,15 @@ configure() { # configure <jq filter> [jq args]: change the config of the demo
   jq "${@:2}" "$1" "$dir/config.yaml" >"$tmp/config.new"
   mv "$tmp/config.new" "$dir/config.yaml"
 }
-values() { # values <secret:key>...: the digest of a file the running server fills with them
-  local edits
+values() { # values <file> <secret:key>...: a file the running server fills with them
+  local out=$1 edits
+  shift
   edits=$(jq -cn '[$ARGS.positional[] | split(":") | {op: "set", path: [.[0] + "-" + .[1]], secret: .[0], key: .[1]}]' --args "$@")
-  rm -f "$tmp/values.yaml"
-  call file_edit "{\"create\":true,\"content\":\"{}\\n\",\"edits\":$edits}" "$tmp/values.yaml" >/dev/null
-  SOPS_AGE_KEY_FILE=$dir/keys/age-team-a.key "$tmp/digest" "$tmp/values.yaml"
+  rm -f "$out"
+  call file_edit "{\"create\":true,\"content\":\"{}\\n\",\"edits\":$edits}" "$out" >/dev/null
+}
+same() { # same <file> <file>: exit 0 same values, 1 others, 2 no answer
+  "$tmp/same" "$dir/keys/age-team-a.key" "$tmp/pgp.asc" "$1" "$2"
 }
 edit_file() { # edit_file <file> <field>: the running server adds a value to a file written earlier
   local request
@@ -87,11 +97,17 @@ edit_file() { # edit_file <file> <field>: the running server adds a value to a f
     '{content: $content, edits: [{op: "set", path: ["app", $field], secret: "database", key: "password"}]}')
   call file_edit "$request" "$1" >/dev/null
 }
+app_holds() { # app_holds <field>...: app.yaml holds exactly these, each the database password
+  local edits
+  edits=$(jq -cn '[$ARGS.positional[] | {op: "set", path: ["app", .], secret: "database", key: "password"}]' --args "$@")
+  rm -f "$tmp/expected.yaml"
+  call file_edit "{\"create\":true,\"content\":\"app: {}\\n\",\"edits\":$edits}" "$tmp/expected.yaml" >/dev/null
+  same "$tmp/expected.yaml" "$tmp/app.yaml" || die "app.yaml does not hold $*"
+}
 refs=(database:password database:token rotated:password mail-relay:password)
-read_all() { # read_all <name>: <name>.json has what is listed, <name>.sum the digest of the values
+read_all() { # read_all <name>: <name>.json has what is listed, <name>.yaml the values
   call secret_search '{}' >"$tmp/$1.json"
-  values "${refs[@]}" >"$tmp/$1.sum"
-  SOPS_AGE_KEY_FILE=$dir/keys/age-team-a.key "$tmp/digest" "$tmp/app.yaml" >/dev/null
+  values "$tmp/$1.yaml" "${refs[@]}"
 }
 # Every field the writer answered is still there with its value; a newer reader
 # may add fields, an array may not gain or lose entries.
@@ -111,7 +127,7 @@ version() { # version <tree> <driver>: its newest migration
   echo "$((10#${f%%_*}))"
 }
 same_values() { # same_values <name> <message>
-  cmp -s "$tmp/written.sum" "$tmp/$1.sum" || die "data changed: $2 (a secret value)"
+  same "$tmp/written.yaml" "$tmp/$1.yaml" || die "data changed: $2 (a secret value)"
 }
 
 upgrade() { # upgrade <driver> <url>
@@ -120,6 +136,8 @@ upgrade() { # upgrade <driver> <url>
   # SQLite keeps the file the demo chose, in its own directory.
   # shellcheck disable=SC2016 # jq variables
   [ "$1" = sqlite ] || configure '.database = {driver: $driver, url: $url}' --arg driver "$1" --arg url "$2"
+  links_config=$(jq -c '.server | {links_listen, links_url}' "$dir/config.yaml")
+  jq -r '.sops.pgp_public_keys[0]' "$dir/config.yaml" >"$tmp/pgp.asc"
   echo "== $1: $tag writes"
   start old
   call secret_search '{}' | jq -e '.secrets == []' >/dev/null || die "the $1 database is not empty"
@@ -137,6 +155,7 @@ upgrade() { # upgrade <driver> <url>
   rm -f "$tmp/app.yaml"
   call file_edit '{"create":true,"content":"app: {}\n","edits":[{"op":"set","path":["app","password"],"secret":"database","key":"password"}]}' "$tmp/app.yaml" >/dev/null
   read_all written
+  app_holds password
   jq -e '[.secrets[].name] | sort == ["database", "mail-relay", "rotated"]' "$tmp/written.json" >/dev/null ||
     die "not everything was written"
   stop
@@ -146,11 +165,16 @@ upgrade() { # upgrade <driver> <url>
   read_all upgraded
   keeps "$tmp/written.json" "$tmp/upgraded.json" "this tree lists $tag data differently"
   same_values upgraded "this tree reads $tag data differently"
+  app_holds password
   edit_file "$tmp/app.yaml" upgraded
+  app_holds password upgraded
   stop
 
   echo "== $1: $tag starts on the migrated database"
-  if [ -n "$refuses" ] && [ "$(version "$repo" "$1")" -gt "$(version "$tmp/src" "$1")" ]; then
+  local newest released
+  newest=$(version "$repo" "$1")
+  released=$(version "$tmp/src" "$1")
+  if [ -n "$refuses" ] && [ "$newest" -gt "$released" ]; then
     local code=0
     timeout 60 "$tmp/old/any-secrets" serve --config "$dir/config.yaml" >"$tmp/serve.log" 2>&1 || code=$?
     [ "$code" != 0 ] && [ "$code" != 124 ] || die "$tag opened newer data without the flag"
@@ -161,13 +185,18 @@ upgrade() { # upgrade <driver> <url>
   read_all rolled-back
   keeps "$tmp/written.json" "$tmp/rolled-back.json" "$tag lists differently after the upgrade"
   same_values rolled-back "$tag reads differently after the upgrade"
+  app_holds password upgraded
   edit_file "$tmp/app.yaml" rolledBack
+  app_holds password upgraded rolledBack
   call secret_generate '{"name":"after-rollback","keys":{"password":{}}}' >/dev/null
   call secret_regenerate '{"name":"rotated","keys":["password"]}' >/dev/null
   call secret_search '{}' | jq -e 'any(.secrets[]; .name == "after-rollback")' >/dev/null ||
     die "the secret written after the rollback is missing"
-  values after-rollback:password >/dev/null
-  [ "$(values "${refs[@]}")" != "$(cat "$tmp/written.sum")" ] || die "the regenerate after the rollback was lost"
+  values "$tmp/after.yaml" after-rollback:password
+  values "$tmp/final.yaml" "${refs[@]}"
+  local differ=0
+  same "$tmp/written.yaml" "$tmp/final.yaml" || differ=$?
+  [ "$differ" = 1 ] || die "the regenerate after the rollback was lost (same exit $differ)"
   stop
   echo "upgrade test: ok on $1 from $tag"
 }
