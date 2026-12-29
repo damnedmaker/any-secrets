@@ -94,4 +94,4 @@ It names who, which tenant, which secrets and paths, and the result, never a val
 
 ## Going back
 
-Remove the MCP server from the agents, then the release. The files stay ordinary SOPS files and keep working with the PGP keys alone. Generated secrets are lost with the database or the master key; values already written stay in their files.
+Read [leaving](../guides/leaving.md) first. Then remove the MCP server from the agents, then the release. The files stay ordinary SOPS files and keep working with the PGP keys alone. Generated secrets are lost with the database or the master key; values already written stay in their files.

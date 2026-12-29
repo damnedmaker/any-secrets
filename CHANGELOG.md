@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: how to leave: SOPS files with your own key, database dump and master key.
+
 ## v0.2.0 - 2026-12-29
 
 - CI: a change that adds or edits a migration is tested as an upgrade from the previous release and back (`mise run test:upgrade`).

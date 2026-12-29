@@ -20,6 +20,7 @@ $ grep 'password: ENC' try/app.yaml | cut -c1-44
 
 - [How it works](how-it-works.md)
 - [Migration: upgrades, and moving local data to a shared deployment](guides/migration.md)
+- [Leaving: getting your secrets out](guides/leaving.md)
 - [The example config file](../examples/config.yaml)
 
 Reference:
