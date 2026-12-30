@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 const editable = "text: t\nnothing: null\nempty:\nlist:\n    # first\n    - zero\n    - one\nm:\n    k: v\n"

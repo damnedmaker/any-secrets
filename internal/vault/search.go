@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/store"
 )
 
 // Info is what a caller learns about a secret: never a value.

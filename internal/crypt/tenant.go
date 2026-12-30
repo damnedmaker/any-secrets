@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // TenantKey is the random key of one tenant.

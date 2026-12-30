@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/szymonrychu/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/config"
 )
 
 func TestRedactedMasksSecrets(t *testing.T) {

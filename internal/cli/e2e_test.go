@@ -30,13 +30,13 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/szymonrychu/any-secrets/internal/auth/authtest"
-	"github.com/szymonrychu/any-secrets/internal/cli"
-	"github.com/szymonrychu/any-secrets/internal/config"
-	"github.com/szymonrychu/any-secrets/internal/crypt"
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/store"
-	"github.com/szymonrychu/any-secrets/internal/vault"
+	"github.com/damnedmaker/any-secrets/internal/auth/authtest"
+	"github.com/damnedmaker/any-secrets/internal/cli"
+	"github.com/damnedmaker/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/crypt"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/vault"
 )
 
 const (

@@ -13,7 +13,7 @@ import (
 	"github.com/getsops/sops/v3/aes"
 	yamlstore "github.com/getsops/sops/v3/stores/yaml"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // dataKeySize is the size of a data key: AES-256.

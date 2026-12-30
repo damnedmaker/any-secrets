@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/auth"
-	"github.com/szymonrychu/any-secrets/internal/auth/authtest"
-	"github.com/szymonrychu/any-secrets/internal/config"
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/auth"
+	"github.com/damnedmaker/any-secrets/internal/auth/authtest"
+	"github.com/damnedmaker/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // oneTenant admits the group "users", which the tokens of users carry.

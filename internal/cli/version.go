@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/szymonrychu/any-secrets/internal/version"
+	"github.com/damnedmaker/any-secrets/internal/version"
 )
 
 func newVersionCmd() *cobra.Command {

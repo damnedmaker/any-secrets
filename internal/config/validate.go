@@ -10,7 +10,7 @@ import (
 
 	"filippo.io/age"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // problems collects validation messages.

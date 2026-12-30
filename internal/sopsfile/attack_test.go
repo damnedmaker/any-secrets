@@ -20,7 +20,7 @@ import (
 	yamlstore "github.com/getsops/sops/v3/stores/yaml"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 func TestRefusedFiles(t *testing.T) {

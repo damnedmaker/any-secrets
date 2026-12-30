@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/store"
-	"github.com/szymonrychu/any-secrets/internal/vault"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/vault"
 )
 
 func entry(description string, kv ...string) vault.Entry {

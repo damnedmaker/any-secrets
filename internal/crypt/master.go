@@ -14,7 +14,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 const (

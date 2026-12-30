@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/szymonrychu/any-secrets/internal/cli"
+	"github.com/damnedmaker/any-secrets/internal/cli"
 )
 
 func TestMigrateDown(t *testing.T) {

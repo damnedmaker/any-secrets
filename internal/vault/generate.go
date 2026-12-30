@@ -9,9 +9,9 @@ import (
 	"math/big"
 	"slices"
 
-	"github.com/szymonrychu/any-secrets/internal/crypt"
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/crypt"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/store"
 )
 
 const (
