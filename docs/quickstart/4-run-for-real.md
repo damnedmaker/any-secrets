@@ -20,12 +20,12 @@ You need:
 
 ## Keys
 
-The server reads `master.key` and one `age-<tenant>.key` per tenant, each holding only the key (the comment lines of `age-keygen` must go):
+The server reads `master.key` and one `age-<tenant>.key` per tenant, each holding only the key (the comment lines of `age-keygen` must go). The age key must be a classic X25519 one. `-pq=false` asks for that: age 1.4 makes a post-quantum key without it, which any-secrets rejects. age 1.2 and older do not know the flag and make X25519 keys anyway, so leave it out there.
 
 ```sh
 umask 077
 openssl rand -base64 32 >master.key
-age-keygen | grep AGE-SECRET-KEY >age-team-a.key
+age-keygen -pq=false | grep AGE-SECRET-KEY >age-team-a.key
 age-keygen -y age-team-a.key    # the public age_recipient for the config
 kubectl create secret generic any-secrets-keys --from-file=master.key --from-file=age-team-a.key
 ```
