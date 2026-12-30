@@ -19,8 +19,8 @@ import (
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/go-jose/go-jose/v4"
 
-	"github.com/szymonrychu/any-secrets/internal/config"
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // ClockSkew is how far exp may lie in the past and nbf in the future for a

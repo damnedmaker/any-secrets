@@ -14,12 +14,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/config"
-	"github.com/szymonrychu/any-secrets/internal/crypt"
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/fileedit"
-	"github.com/szymonrychu/any-secrets/internal/store"
-	"github.com/szymonrychu/any-secrets/internal/vault"
+	"github.com/damnedmaker/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/crypt"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/fileedit"
+	"github.com/damnedmaker/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/vault"
 )
 
 // call runs one tool and returns the answer and the audit entries.

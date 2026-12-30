@@ -7,7 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/szymonrychu/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/store"
 )
 
 func newMigrateCmd() *cobra.Command {

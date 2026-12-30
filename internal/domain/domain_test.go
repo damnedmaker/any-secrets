@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 func TestCodeOfAndStatus(t *testing.T) {

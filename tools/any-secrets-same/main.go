@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/szymonrychu/any-secrets/internal/sopsfile"
+	"github.com/damnedmaker/any-secrets/internal/sopsfile"
 )
 
 func main() {

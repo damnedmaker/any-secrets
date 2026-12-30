@@ -18,10 +18,10 @@ import (
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/fileedit"
-	"github.com/szymonrychu/any-secrets/internal/vault"
-	"github.com/szymonrychu/any-secrets/internal/version"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/fileedit"
+	"github.com/damnedmaker/any-secrets/internal/vault"
+	"github.com/damnedmaker/any-secrets/internal/version"
 )
 
 const (

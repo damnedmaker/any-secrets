@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // Origin says who made a secret.

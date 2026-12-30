@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/api"
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/version"
+	"github.com/damnedmaker/any-secrets/internal/api"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/version"
 )
 
 func newServer(t *testing.T, o api.Options) *httptest.Server {

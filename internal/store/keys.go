@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // TenantKeyRow is the stored, wrapped key of one tenant.

@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/szymonrychu/any-secrets/internal/config"
-	"github.com/szymonrychu/any-secrets/internal/migrations"
-	"github.com/szymonrychu/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/migrations"
+	"github.com/damnedmaker/any-secrets/internal/store"
 )
 
 func TestOpenRefusesNewerDatabase(t *testing.T) {

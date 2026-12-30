@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/szymonrychu/any-secrets/internal/migrations"
+	"github.com/damnedmaker/any-secrets/internal/migrations"
 )
 
 func embedded(t *testing.T, driver migrations.Driver) fs.FS {

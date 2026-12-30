@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 func serve(t *testing.T, e *env) *httptest.Server {

@@ -8,7 +8,7 @@ import (
 	"filippo.io/age"
 	"filippo.io/age/plugin"
 
-	"github.com/szymonrychu/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/config"
 )
 
 func TestValidateRejects(t *testing.T) {

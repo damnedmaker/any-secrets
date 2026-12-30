@@ -7,7 +7,7 @@ import (
 
 	"github.com/getsops/sops/v3"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 // maxParts is the most parts of a path.

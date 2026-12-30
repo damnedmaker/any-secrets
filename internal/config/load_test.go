@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/config"
 )
 
 // base is the smallest valid configuration.

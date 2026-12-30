@@ -22,7 +22,7 @@ import (
 	yamlstore "github.com/getsops/sops/v3/stores/yaml"
 	"go.yaml.in/yaml/v3"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/domain"
 )
 
 var now = time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)

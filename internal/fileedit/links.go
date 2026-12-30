@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/sopsfile"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/sopsfile"
 )
 
 const (

@@ -13,17 +13,17 @@ import (
 	"filippo.io/age"
 	"github.com/spf13/cobra"
 
-	"github.com/szymonrychu/any-secrets/internal/api"
-	"github.com/szymonrychu/any-secrets/internal/audit"
-	"github.com/szymonrychu/any-secrets/internal/auth"
-	"github.com/szymonrychu/any-secrets/internal/config"
-	"github.com/szymonrychu/any-secrets/internal/crypt"
-	"github.com/szymonrychu/any-secrets/internal/domain"
-	"github.com/szymonrychu/any-secrets/internal/fileedit"
-	"github.com/szymonrychu/any-secrets/internal/mcpserver"
-	"github.com/szymonrychu/any-secrets/internal/sopsfile"
-	"github.com/szymonrychu/any-secrets/internal/store"
-	"github.com/szymonrychu/any-secrets/internal/vault"
+	"github.com/damnedmaker/any-secrets/internal/api"
+	"github.com/damnedmaker/any-secrets/internal/audit"
+	"github.com/damnedmaker/any-secrets/internal/auth"
+	"github.com/damnedmaker/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/crypt"
+	"github.com/damnedmaker/any-secrets/internal/domain"
+	"github.com/damnedmaker/any-secrets/internal/fileedit"
+	"github.com/damnedmaker/any-secrets/internal/mcpserver"
+	"github.com/damnedmaker/any-secrets/internal/sopsfile"
+	"github.com/damnedmaker/any-secrets/internal/store"
+	"github.com/damnedmaker/any-secrets/internal/vault"
 )
 
 func newServeCmd() *cobra.Command {

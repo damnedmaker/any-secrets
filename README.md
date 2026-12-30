@@ -70,11 +70,11 @@ Required: an OIDC issuer, TLS in front, a database (SQLite or PostgreSQL), a mas
 
 ## Other any projects
 
-- [any-rag](https://github.com/szymonrychu/any-rag): shared document memory and search for agents
-- [any-sdd](https://github.com/szymonrychu/any-sdd): specs, decisions and tasks that agents and people share
-- [any-agents-session-operator](https://github.com/szymonrychu/any-agents-session-operator): Claude Code sessions as Kubernetes objects
-- [any-agents-matrix-connector](https://github.com/szymonrychu/any-agents-matrix-connector): talk to an agent from a Matrix room
-- [any-skills](https://github.com/szymonrychu/any-skills): serves skills to agents over MCP
+- [any-rag](https://github.com/damnedmaker/any-rag): shared document memory and search for agents
+- [any-sdd](https://github.com/damnedmaker/any-sdd): specs, decisions and tasks that agents and people share
+- [any-agents-session-operator](https://github.com/damnedmaker/any-agents-session-operator): Claude Code sessions as Kubernetes objects
+- [any-agents-matrix-connector](https://github.com/damnedmaker/any-agents-matrix-connector): talk to an agent from a Matrix room
+- [any-skills](https://github.com/damnedmaker/any-skills): serves skills to agents over MCP
 
 ## Development
 

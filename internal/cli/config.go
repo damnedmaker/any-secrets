@@ -6,7 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/szymonrychu/any-secrets/internal/config"
+	"github.com/damnedmaker/any-secrets/internal/config"
 )
 
 // addRootFlags registers the global flags.

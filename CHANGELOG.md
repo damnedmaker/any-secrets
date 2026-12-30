@@ -4,6 +4,7 @@
 
 - CI: checkouts that push nothing keep no token.
 - Docs: each need of a real install is marked required or optional.
+- Go module path is now `github.com/damnedmaker/any-secrets`; `go install` with the new path works from the next release on.
 
 ## v0.3.1 - 2026-12-29
 

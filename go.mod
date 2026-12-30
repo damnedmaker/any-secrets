@@ -1,4 +1,4 @@
-module github.com/szymonrychu/any-secrets
+module github.com/damnedmaker/any-secrets
 
 go 1.27.5
 
