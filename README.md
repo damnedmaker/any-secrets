@@ -57,6 +57,25 @@ What this does: [step 1](docs/quickstart/1-local-file.md). Then: [step 2, an age
 
 Required: an OIDC issuer, TLS in front, a database (SQLite or PostgreSQL), a master key, an age key per tenant and a PGP public key. Optional: Kubernetes and Helm, PostgreSQL, declared secrets. Details: [step 4](docs/quickstart/4-run-for-real.md).
 
+### Check a release
+
+From v0.4.0 the image, the Helm chart and the release files are signed by this repository's release workflow. With cosign 3, set the version you use; each command fails unless the signature matches:
+
+```sh
+version=0.4.0
+signer="--certificate-identity=https://github.com/damnedmaker/any-secrets/.github/workflows/release.yml@refs/tags/v$version"
+issuer="--certificate-oidc-issuer=https://token.actions.githubusercontent.com"
+
+cosign verify "$signer" "$issuer" "ghcr.io/damnedmaker/any-secrets:$version"
+cosign verify "$signer" "$issuer" "ghcr.io/damnedmaker/charts/any-secrets:$version"
+
+base="https://github.com/damnedmaker/any-secrets/releases/download/v$version"
+curl -fsSLO "$base/checksums.txt" -O "$base/checksums.txt.sigstore.json"
+cosign verify-blob "$signer" "$issuer" --bundle checksums.txt.sigstore.json checksums.txt
+```
+
+Then `sha256sum --check --ignore-missing checksums.txt` checks the zips and software lists (`*.sbom.json`) you downloaded. The image carries its software list as a BuildKit SBOM attestation.
+
 ## When not to use it
 
 - Your agents are hostile, or run code beside the decryption keys: [why](docs/how-it-works.md#what-it-does-not-protect-against).

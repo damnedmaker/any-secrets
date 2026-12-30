@@ -1,6 +1,7 @@
 [tools]
 go = "1.27.5"
 goreleaser = "2.20.4"
+cosign = "3.1.7"
 helm = "3.19.0"
 "aqua:anchore/syft" = "1.57.2"
 golangci-lint = "2.15.0"
@@ -64,7 +65,7 @@ scripts/docs-quickstart.sh "$bin" docs/quickstart/1-*.md docs/quickstart/2-*.md 
 
 [tasks."release:snapshot"]
 description = "Dry-run release: binaries, zips, checksums, SBOMs and images, nothing published (needs Docker for images)"
-run = "goreleaser release --snapshot --clean --skip=publish"
+run = "goreleaser release --snapshot --clean --skip=publish,sign"
 
 [tasks."smoke:image"]
 description = "Run an image, check version and that serve refuses a missing issuer: mise run smoke:image IMAGE"
