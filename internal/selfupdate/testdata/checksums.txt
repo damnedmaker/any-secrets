@@ -1,0 +1,4 @@
+c1edabd7199c54d01dff48666627151b9853fd5dfa3365b42421b1c60ae73ff6  any-secrets_0.4.0_linux_amd64.zip
+f5b6de479decb7a789624fc5ba31caf8f270313fee80c3ce1acf7190016f3250  any-secrets_0.4.0_linux_amd64.zip.sbom.json
+055364441de4f523423a42e4d614537c0a170f4a5b7d297ba9d6d1d66e13c4a3  any-secrets_0.4.0_linux_arm64.zip
+24eba7dac6106eaa8d1410f38ef72c0cca95d3f45b8e72b3dc6f08bce17cdf01  any-secrets_0.4.0_linux_arm64.zip.sbom.json
