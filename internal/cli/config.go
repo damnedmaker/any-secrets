@@ -19,8 +19,8 @@ func addRootFlags(root *cobra.Command) {
 	f.StringP("output", "o", formatText, "output format: text or json")
 }
 
-// loadConfig builds the effective config from flags, ENV and the file; failures are ConfigErrors.
-func loadConfig(cmd *cobra.Command) (*config.Config, error) {
+// configOptions are the config file and the overrides of the command line.
+func configOptions(cmd *cobra.Command) config.Options {
 	flags := map[string]string{}
 	path, _ := cmd.Flags().GetString("config")
 	for name := range config.FlagKeys {
@@ -28,7 +28,12 @@ func loadConfig(cmd *cobra.Command) (*config.Config, error) {
 			flags[name] = f.Value.String()
 		}
 	}
-	cfg, ignored, err := config.Load(config.Options{Path: path, Flags: flags})
+	return config.Options{Path: path, Flags: flags}
+}
+
+// loadConfig builds the effective config from flags, ENV and the file; failures are ConfigErrors.
+func loadConfig(cmd *cobra.Command) (*config.Config, error) {
+	cfg, ignored, err := config.Load(configOptions(cmd))
 	if err != nil {
 		return nil, &ConfigError{Err: err}
 	}

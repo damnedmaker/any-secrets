@@ -24,6 +24,7 @@ One YAML file, named by `--config` or `ANY_SECRETS_CONFIG` ([example](../../exam
 | `keys.dir` | `/etc/any-secrets/keys` | holds `master.key` (base64 of 32 random bytes) and `age-<tenant>.key` (one `AGE-SECRET-KEY` line) |
 | `dict.file` | empty: no dict | file of declared secrets |
 | `dict.every` | `15s` | how often it is read, at least `1s` |
+| `update.notice` | `true` | look for a newer release on GitHub at most once a day and tell about it on stderr; only release and `go install` builds look, and nothing is sent but the request for the release page |
 
 ## The dict file
 
@@ -48,6 +49,7 @@ It must have the key `tenants`. Replace it atomically (write beside it and renam
 | `any-secrets config show` | print the effective config, the database URL redacted |
 | `any-secrets migrate` | apply database migrations and exit |
 | `any-secrets migrate down <version>` | revert the migrations after `<version>` and exit, see [going back](../guides/migration.md#go-back-to-an-older-version) |
+| `any-secrets self-update` | replace the binary with a signed release, see [update the binary](../guides/migration.md#update-the-binary); flags `--check`, `--version X.Y.Z`, `--allow-downgrade`, `--skip-signature` |
 | `any-secrets version` | build information |
 
 Flags: `--config`, `--log-level`, `--log-format`, `--database-url`, `-o text|json` (for `config validate`, `migrate` and `migrate down`). Exit codes: 1 runtime, 2 usage, 78 configuration.

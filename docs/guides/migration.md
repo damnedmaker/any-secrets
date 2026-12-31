@@ -24,6 +24,27 @@ So:
 
 With SQLite the chart stops the old pod before it starts the new one. With PostgreSQL it rolls: the new pod's `migrate` initContainer changes the schema while the old pod still serves, so scale the Deployment to 0 first if that is not acceptable. A pod of the older release that restarts after the new one has migrated a PostgreSQL database is refused until the rollout finishes.
 
+### Update the binary
+
+For a release binary that you run yourself, from v0.5.0:
+
+```sh
+any-secrets self-update --check          # print this version and the newest one
+any-secrets self-update                  # install the newest release
+any-secrets self-update --version X.Y.Z  # install this one
+```
+
+It downloads the zip from GitHub, checks that this repository's release workflow signed `checksums.txt` at that version's tag and that the zip matches, and only then replaces the binary. On any failure the old binary stays. It needs to write to the directory of the binary, reach `github.com`, its download host and `tuf-repo-cdn.sigstore.dev` (the Sigstore keys), and uses no GitHub token. It replaces the file whatever installed it, so mise or Homebrew go on showing the version they installed.
+
+After an update to a newer release the new binary runs `migrate` with the same `--config`, `--database-url` and other global flags, so back up first. It does so for PostgreSQL, or for a SQLite file that exists; it creates no database, and does nothing when no config file and no database URL is given. If the migration fails, the command exits non-zero and the new binary stays. Restart running servers: they keep the old release until then.
+
+- **Container:** refused; update the image. A container is recognised by `/.dockerenv`, `/run/.containerenv`, `/var/run/secrets/kubernetes.io/serviceaccount`, or the variable `container` or `KUBERNETES_SERVICE_HOST`. One where none of these is visible (sudo drops variables) is not detected, and the update is lost with the container.
+- **`go install`:** refused; it prints the `go install` command to run.
+- **Older release:** refused without `--allow-downgrade`, since it may not open a database that a newer release migrated. Run [`migrate down`](#go-back-to-an-older-version) with the newer binary first. Releases before v0.5.0 have no `self-update` to come back with.
+- **Before v0.4.0:** those releases are not signed. `--version X.Y.Z --allow-downgrade --skip-signature` installs one on its checksum alone.
+
+Release and `go install` binaries look for a newer release at most once a day, when a command starts, and print one line on stderr if there is one. With a config file (`--config` or `ANY_SECRETS_CONFIG`) that does not load there is no check. The day is kept in the user cache directory; without a writable one there is no check. Turn it off with `update.notice: false` or `ANY_SECRETS_UPDATE__NOTICE=false`.
+
 ### Go back to an older version
 
 Two ways:

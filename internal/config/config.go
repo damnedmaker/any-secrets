@@ -16,6 +16,7 @@ type Config struct {
 	SOPS     SOPS     `koanf:"sops" yaml:"sops"`         // Encryption of the files.
 	Keys     Keys     `koanf:"keys" yaml:"keys"`         // Private keys of the server.
 	Dict     Dict     `koanf:"dict" yaml:"dict"`         // Secrets declared by the deployment.
+	Update   Update   `koanf:"update" yaml:"update"`     // Updates of the program.
 }
 
 // ErrInvalid marks an error caused by invalid configuration.
@@ -96,6 +97,11 @@ type Dict struct {
 	Every time.Duration `koanf:"every" yaml:"every"` // How often the file is read for changes, at least 1s.
 }
 
+// Update configures how the program tells about its own releases.
+type Update struct {
+	Notice bool `koanf:"notice" yaml:"notice"` // Look for a newer release on GitHub at most once a day and tell about it on stderr. Only release and go install builds look; nothing is sent but the request for the release page.
+}
+
 // Default returns the configuration used when nothing else is set.
 func Default() Config {
 	return Config{
@@ -105,5 +111,6 @@ func Default() Config {
 		Server:   Server{Listen: "127.0.0.1:8080", LinksListen: "127.0.0.1:8081"},
 		Keys:     Keys{Dir: "/etc/any-secrets/keys"},
 		Dict:     Dict{Every: 15 * time.Second},
+		Update:   Update{Notice: true},
 	}
 }

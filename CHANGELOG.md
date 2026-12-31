@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.5.0 - 2026-12-31
 
+- `any-secrets self-update` replaces the binary with the newest release, or the one of `--version`, after checking the Sigstore signature and the checksum; `--check` only prints the versions. After an update it migrates the database of the configuration if there is one. It refuses in a container, and for `go install` and development builds. [Update](docs/guides/migration.md#update-the-binary)
+- Release and `go install` binaries look for a newer release on GitHub at most once a day and print one line on stderr. `update.notice: false` (env `ANY_SECRETS_UPDATE__NOTICE`) turns it off.
 - Docs: step 4 makes an X25519 age key with `age-keygen -pq=false`; the post-quantum key of age 1.4 is rejected.
 
 ## v0.4.0 - 2026-12-30
