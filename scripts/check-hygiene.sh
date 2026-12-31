@@ -13,8 +13,9 @@ bad() { echo "hygiene: $*" >&2; fail=1; }
 # owner paths this project uses; Go module paths in .go, go.mod and go.sum are
 # covered by the licenses job.
 public='www\.apache\.org|www\.w3\.org|token\.actions\.githubusercontent\.com' # token.actions: the signing issuer in README
-allowed_paths='github\.com/(damnedmaker/(any-secrets|any-rag|any-sdd|any-skills|any-agents-session-operator|any-agents-matrix-connector)|szymonrychu/any-secrets|getsops/sops|gitleaks/gitleaks|google/go-licenses|segmentio/asm)|ghcr\.io/szymonrychu/(any-secrets|charts)|ghcr\.io/damnedmaker/(any-secrets|charts)|ghcr\.io/dexidp/dex|docker\.io/example/|gcr\.io/distroless/'
-scan() { git ls-files -z -- . ':!*_test.go' "$@" | xargs -0 grep -IhoE "$pat" | sort -u; }
+allowed_paths='github\.com/(damnedmaker/(any-secrets|any-rag|any-sdd|any-skills|any-agents-session-operator|any-agents-matrix-connector)|szymonrychu/any-secrets|getsops/sops|gitleaks/gitleaks|google/go-licenses|segmentio/asm|cyberphone/json-canonicalization|in-toto/(attestation|in-toto-golang))|ghcr\.io/szymonrychu/(any-secrets|charts)|ghcr\.io/damnedmaker/(any-secrets|charts)|ghcr\.io/dexidp/dex|docker\.io/example/|gcr\.io/distroless/'
+# The selfupdate test data is a real signature with its trust root.
+scan() { git ls-files -z -- . ':!*_test.go' ':!internal/selfupdate/testdata/*' "$@" | xargs -0 grep -IhoE "$pat" | sort -u; }
 host_of() { sed -E 's#^https?://##; s#[/?\#].*##; s#.*@##; s#[^A-Za-z0-9.-].*##'; }
 pat='https?://[^][[:space:]"'"'"'<>()`]+'
 for h in $(scan | host_of | sort -u); do

@@ -20,6 +20,7 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
 - `internal/store`, `internal/crypt`: tables and sealing
 - `internal/audit`: the audit line
 - `internal/migrations`: goose migrations for SQLite and Postgres
+- `internal/selfupdate`: finds, verifies (Sigstore) and installs a release; nothing of any-secrets in it, the other any-* tools carry a copy
 - `internal/version`: build info injected via ldflags
 - `tools/any-secrets-demo`: quickstart helper (test keys, loopback issuer, one MCP call); never for a deployment
 - `tools/any-secrets-same`: says by its exit code whether two SOPS files hold the same values, for `test:upgrade`
