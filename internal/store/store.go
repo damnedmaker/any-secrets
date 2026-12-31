@@ -63,24 +63,34 @@ func Open(ctx context.Context, d config.Database) (*Store, error) {
 	return migrate(ctx, s, driver, d.UnsafeAllowNewerSchema)
 }
 
+// Exists is nil when there is a database to open: always with Postgres, else when
+// the SQLite file is there (fs.ErrNotExist when it is not). Open would create one.
+func Exists(d config.Database) error {
+	if d.Driver == string(migrations.Postgres) {
+		return nil
+	}
+	path, _, err := sqliteURL(d.URL)
+	if err != nil {
+		return fmt.Errorf("open sqlite: %w", err)
+	}
+	if _, err := os.Stat(path); err != nil {
+		// The path is left out: it is a whole URL, password included, when
+		// database.driver was not set for a Postgres database.
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return fmt.Errorf("open sqlite: database file: %w", err)
+	}
+	return nil
+}
+
 // Down reverts the migrations after version without applying pending ones first
 // and returns the schema version now in effect.
 func Down(ctx context.Context, d config.Database, version int64) (int64, error) {
-	if d.Driver != string(migrations.Postgres) {
-		// open would create a missing database.
-		path, _, err := sqliteURL(d.URL)
-		if err != nil {
-			return 0, fmt.Errorf("open sqlite: %w", err)
-		}
-		if _, err := os.Stat(path); err != nil {
-			// The path is left out: it is a whole URL, password included, when
-			// database.driver was not set for a Postgres database.
-			var pe *fs.PathError
-			if errors.As(err, &pe) {
-				err = pe.Err
-			}
-			return 0, fmt.Errorf("open sqlite: database file: %w", err)
-		}
+	// open would create a missing database.
+	if err := Exists(d); err != nil {
+		return 0, err
 	}
 	s, driver, err := open(d)
 	if err != nil {
@@ -128,12 +138,14 @@ func open(d config.Database) (*Store, migrations.Driver, error) {
 // into its OS path, percent-decoded once, and its query parameters.
 func sqliteURL(raw string) (string, url.Values, error) {
 	escaped, query, _ := strings.Cut(strings.TrimPrefix(raw, "file:"), "?")
-	path, err := url.PathUnescape(escaped)
-	if err != nil {
-		return "", nil, err
+	path, pathErr := url.PathUnescape(escaped)
+	params, queryErr := url.ParseQuery(query)
+	if pathErr != nil || queryErr != nil {
+		// Without the cause: it quotes the URL, which holds a password when
+		// database.driver was not set for a Postgres database.
+		return "", nil, errors.New("cannot parse the database URL, check its % escapes")
 	}
-	params, err := url.ParseQuery(query)
-	return migrations.FilePath(path), params, err
+	return migrations.FilePath(path), params, nil
 }
 
 // withParams is the encoded query of the user's params with the store's

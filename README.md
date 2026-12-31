@@ -76,6 +76,10 @@ cosign verify-blob "$signer" "$issuer" --bundle checksums.txt.sigstore.json chec
 
 Then `sha256sum --check --ignore-missing checksums.txt` checks the zips and software lists (`*.sbom.json`) you downloaded. The image carries its software list as a BuildKit SBOM attestation.
 
+### Update
+
+From v0.5.0 `any-secrets self-update` replaces a release binary with the newest one, after checking its signature. Once a day the program looks for a newer release and says so on stderr; `update.notice: false` turns that off. [Update the binary](docs/guides/migration.md#update-the-binary)
+
 ## When not to use it
 
 - Your agents are hostile, or run code beside the decryption keys: [why](docs/how-it-works.md#what-it-does-not-protect-against).

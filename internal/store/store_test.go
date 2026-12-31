@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -276,4 +277,17 @@ func TestReadSeesOneMoment(t *testing.T) {
 			return struct{}{}, nil
 		})
 	})
+}
+
+// A Postgres URL under the sqlite driver holds a password, which a bad escape must not show.
+func TestExistsDoesNotQuoteTheURL(t *testing.T) {
+	for _, url := range []string{
+		"postgres://u:placeholder%zz@db.example.test/x",
+		"postgres://db.example.test/x?password=placeholder%zz",
+	} {
+		err := store.Exists(config.Database{Driver: "sqlite", URL: url})
+		if err == nil || strings.Contains(err.Error(), "zz") {
+			t.Errorf("%s: error %v", url, err)
+		}
+	}
 }

@@ -48,6 +48,10 @@ This repository is public: no real tenant, host, person, fingerprint, age recipi
 
 Build with `CGO_ENABLED=0`.
 
+## Releasing
+
+Every release of this CLI has `self-update`, and the binaries out there depend on it: keep the zip names, `checksums.txt`, `checksums.txt.sigstore.json`, the workflow name `release.yml` and the tags `vX.Y.Z` as they are, or older binaries cannot update.
+
 ## Conventions
 
 - TDD; test observable behaviour only, one test per behaviour, table-driven variants. No tests of static config or wiring.

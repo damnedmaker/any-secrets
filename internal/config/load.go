@@ -36,6 +36,12 @@ var FlagKeys = map[string]string{
 	"database-url": "database.url",
 }
 
+// NamesDatabase reports whether opts or ENV can hold a database URL. There is no
+// default one, so without it no command opens a database.
+func NamesDatabase(opts Options) bool {
+	return opts.Path != "" || opts.Flags["database-url"] != "" || os.Getenv(envPath) != "" || os.Getenv(envPrefix+"DATABASE__URL") != ""
+}
+
 // Load merges defaults, the config file, ENV and flags (later wins), decodes strictly and
 // validates. It also returns the sorted names of ANY_SECRETS_* ENV variables that were
 // ignored because they are not config keys (never their values); the caller reports them.

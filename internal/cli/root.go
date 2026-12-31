@@ -43,15 +43,19 @@ func ExitCode(err error) int {
 }
 
 // NewRootCmd builds the any-secrets root command.
-func NewRootCmd() *cobra.Command {
+func NewRootCmd() *cobra.Command { return newRootCmd(newUpdater()) }
+
+// newRootCmd is NewRootCmd with u looking for and installing newer releases.
+func newRootCmd(u updater) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "any-secrets",
 		Short:         "MCP server that puts stored secrets into SOPS files without showing them",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
+	root.PersistentPreRun = func(cmd *cobra.Command, _ []string) { updateNotice(cmd, u) }
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return &UsageError{Err: err} })
 	addRootFlags(root)
-	root.AddCommand(newVersionCmd(), newConfigCmd(), newMigrateCmd(), newServeCmd())
+	root.AddCommand(newVersionCmd(), newConfigCmd(), newMigrateCmd(), newServeCmd(), newSelfUpdateCmd(u))
 	return root
 }
